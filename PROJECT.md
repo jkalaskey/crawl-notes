@@ -1,0 +1,199 @@
+# Crawl Notes: project brief
+
+## The idea
+
+A personal, spoiler-free encyclopedia for the *Dungeon Crawler Carl* series. Unlike a wiki, every piece of information is tagged with the book and chapter where it's revealed. A reader sets their progress, and the app only shows what they've already read.
+
+**Phase one is the authoring tool.** Justin re-reads the series and logs facts on his phone or desktop as he goes. A reader-facing app comes later and reads from the same database.
+
+**Positioning:** everything is written by a human. No AI reads the books or writes the content. See the hard rules in `CLAUDE.md`.
+
+## User stories
+
+### Authoring (now)
+
+- As Justin, I want to log facts about characters, places, spells, items, monsters and more while I read, so I never have to re-read to find where something first happened.
+- As Justin, I want **the same full capability on phone and desktop**: entry, editing, cleanup and review. I read on the go.
+- As Justin, I want to add new Kinds, entity types, tags and relationship types as the series introduces new concepts.
+- As Justin, I want to link entries to each other: parties, relationships, membership, ownership and "see related."
+- As Justin, I want to set my current book and chapter once per session, so every fact I log inherits it.
+- As Justin, I want the tool to warn me about likely duplicates (entities, tags, Kinds) before I create them.
+- As Justin, I want to merge duplicates and rename taxonomy terms without breaking links.
+- As Justin, I want to search everything and open any entity to see its full timeline of facts.
+- As Justin, I want to release one book at a time, so readers only see books I've finished logging.
+- As Justin, I want an edit history, so I can see and undo changes.
+- As Justin, I want my data backed up somewhere I control.
+- As Justin, I never want to lose a fact because a save failed.
+
+### Reading (later)
+
+- As a reader, I set my book and chapter, and I only see what I've reached.
+- As a reader, I tap a name and get a card with what I knew about that character at my position.
+- As a reader, I see a character's bio grow as I progress, plus stat progression and relationships.
+
+### Out of scope for now
+
+- Monetization, payments, multiple authors or editors, full offline-first sync, any AI features, other series (the schema allows them, but there's no UI for them).
+
+## Core concepts (glossary)
+
+- **Entity:** any thing in the world: a character, place, item, spell, party and so on. It has an ID. Almost nothing else about it is fixed, because almost everything is a spoiler at some point. Even its name and its type are revealed over time.
+- **Fact:** one claim about an entity, written in Justin's words (one sentence or several) and tied to the chapter where it's revealed. It should make sense on its own, without the facts around it.
+- **Kind:** what type of fact it is (Description, Stat, Item gained and so on).
+- **Position:** where a reader is. It's the book number plus the chapter's order within the book, and handles prologues and interludes.
+- **Event-based changes:** state is never overwritten. "Carl gains X" and "Carl loses X" are two facts. Current state (inventory, party membership, stat values) is calculated from the facts up to a position.
+- **Supersede:** a newer fact replaces an older one *inside the story* (a retcon, an in-world correction, a lie revealed). Fixing Justin's own typo or mistake is not a supersede. That's a normal edit, kept in the history.
+- **Released:** a book Justin has finished logging and made public. Readers only ever see facts, names and types from released books.
+
+## Data model (starting point, expect revisions after the Book 1 pilot)
+
+### Every table
+
+- `id` is a UUID (a long random ID). The app creates the ID for new facts *before* saving, so a retried save can't create a duplicate. The database default is `gen_random_uuid()`, or `uuidv7()` if the Supabase project runs Postgres 18+.
+- `created_at` and `updated_at` (`timestamptz`). `updated_at` is kept current by a trigger (Supabase's `moddatetime`), because Postgres doesn't update it on its own.
+- If a fixed list of values is ever needed, use `text` plus a `CHECK` constraint, not a Postgres `ENUM` type. That makes it easy to change in a migration.
+
+### Structure
+
+- `series`: title, slug.
+- `books`: series_id, number, title, `is_released` (true/false, default false). `(series_id, number)` is unique. Releasing a book is one switch that makes all of its facts, names and types visible to readers. There's no per-fact review step, so once a book is released, any new fact or edit in it goes public as soon as it's saved.
+- `chapters`: book_id, `sort_order` (order within the book), `label` ("1", "Prologue", "Interlude 2"). `(book_id, sort_order)` is unique. Justin enters the chapter list per book.
+- **Position** is not stored. A database view, `chapter_positions`, works it out by joining books and chapters: `position = book.number * 1000 + sort_order`. (A stored column can't read from another table, and a view can't go out of date when a book is renumbered.) Facts always point at a `chapter_id`, never a position number, so chapters can be reordered or inserted later without touching any facts.
+
+### Taxonomy (all editable from the UI, shared across all series)
+
+Names are unique ignoring case and extra spaces (`lower(trim(name))`).
+
+- `entity_types`: name, description.
+- `kinds`: name, description, and:
+  - `value_type`: `none` | `number` | `text`. Decides which value field the form shows.
+  - `value_required`: true/false.
+  - `needs_related_entity`: true/false. Shows the "About" picker.
+- `kind_entity_types`: which Kinds apply to which subject entity types. Decides which Kinds the form offers.
+- `kind_related_entity_types`: which entity types the "About" picker offers for a Kind (for example, Stat → only Stat entities). No rows means any type.
+- `relationship_types`: name, `inverse_name` ("mentor of" / "mentored by"), `is_symmetric` ("allied with").
+- `tags`: name, description. **Tags apply to facts only**, where they're spoiler-gated along with the fact. Tags on whole entities would have no chapter attached and would leak spoilers; search, relationships, entity type and notes cover Justin's own organizing. Revisit after the Book 1 pilot if a real need shows up.
+
+### Content
+
+- `entities`: series_id, `internal_name` (for Justin only, never shown to readers), notes (for Justin only), `merged_into_entity_id` (optional, see Merging).
+- `entity_names`: entity_id, name, `revealed_at_chapter_id`, `is_display_name` (the name Justin sees in the authoring tool; never used for readers). Handles aliases, titles and secret identities. Names don't have to be unique, because two characters can share a name.
+- `entity_type_reveals`: entity_id, entity_type_id, `revealed_at_chapter_id`. An entity's type can change during the story, so it's tracked over time like names. The newest row is the entity's current type.
+- `facts`:
+  - `entity_id`: the subject.
+  - `kind_id`.
+  - `related_entity_id` (optional): the item, stat, spell or other entity the fact points at. Can't be the same as the subject.
+  - `relationship_type_id` (optional): needs a related entity.
+  - `body`: the fact in Justin's words, one sentence or several. Rumors and hints are expressed in the wording ("It's rumored that…").
+  - `value_number` (`numeric`) or `value_text` (optional, never both).
+  - `revealed_at_chapter_id`.
+  - `sequence`: order within the chapter, so "gains X" then "loses X" in the same chapter adds up correctly. Set automatically in the order facts are logged; Justin only touches it (drag to reorder) if he logs something out of order.
+  - `supersedes_fact_id` (optional): points from the **newer** fact to the older one it replaces. Logging a correction is a single new row; the older fact isn't touched.
+  - `ref`: page or location.
+- `fact_tags`: join between facts and tags.
+- `audit_log`: history for every table. On every update or delete, a trigger saves the table name, row ID, the operation, the old row (as JSONB), the time, and a `change_group_id`. All rows changed by one action (a merge, a rename) share a group ID so the whole action can be undone together.
+
+### Changing an entity's type
+
+Logging a **Type change** fact also adds an `entity_type_reveals` row at the same chapter, in one save. Justin enters it once, so the fact and the type record can't disagree. In the authoring form, the Kinds menu follows the entity's newest type.
+
+### Merging
+
+Merging entity B into A moves all of B's facts, names, type reveals and relations to A. B is **not deleted**. It gets `merged_into_entity_id = A`, and reads and saves follow the redirect. That way a queued, unsynced fact that still points at B saves correctly, and the merge can be undone from `audit_log`.
+
+Taxonomy terms (Kinds, tags, types) that are in use can't be deleted, only merged or renamed.
+
+### Duplicate detection
+
+Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_trgm` extension) on entity names, Kinds, tags, entity types and fact bodies. The tool suggests an existing match before creating a new one, and flags possible duplicate facts in the "This chapter" list. Entity names get a warning, never a hard block.
+
+### Integrity checks
+
+- Simple rules that only involve one row are enforced by the database (related entity ≠ subject, relationship type needs a related entity, only one value field filled).
+- Rules that depend on a Kind's settings ("this Kind needs an About entity") are checked by the form, **not** blocked by the database, because Kinds will change over time. A database view, `fact_issues`, lists facts that no longer fit their Kind, and shows up in the Phase 4 cleanup tools.
+
+### Indexes
+
+- Every foreign-key column (Postgres doesn't index these on its own): `facts(entity_id)`, `facts(related_entity_id)`, `facts(kind_id)`, `facts(revealed_at_chapter_id)`, `entity_names(entity_id)`, `entity_type_reveals(entity_id)`, `chapters(book_id)`, `books(series_id)`, and the second column of each join table.
+- GIN `pg_trgm` indexes for fuzzy matching on the lowercased name columns and `facts.body`.
+- No partitioning or other scale measures. Even the full series is a small database.
+
+### Access (Row Level Security)
+
+- Write access is granted to users listed in an `admins` table (just Justin), not a user ID typed into each policy.
+- In the reader phase, readers never query tables directly. They go through gated database functions (for example `facts_at(position)`). The gating tests call those same functions.
+
+## Starting taxonomy (seed data, editable later)
+
+**Entity types:** Character, Monster, Place, Floor, Party/Group, Faction, Item, Spell, Skill, Class, Race, Achievement, Title, Loot box, Buff/Debuff, Quest, Stat, Event, Term.
+
+**Kinds** (definitions keep entries consistent over months; refine them during the pilot):
+
+| Kind | Meaning | Value? | About? |
+|---|---|---|---|
+| Description | What it is or looks like, how it works | No | No |
+| Backstory | History from before the story's present, or revealed past | No | No |
+| Trait | Personality, habit or behavior | No | No |
+| Status change | Dies, transforms, is destroyed, is promoted and so on | Optional text | No |
+| Stat | A stat's value at this point | Number | Stat |
+| Level | Overall level at this point | Number | No |
+| Ability gained | Gains a spell or skill | No | Spell/Skill |
+| Ability level | A spell's or skill's level at this point | Number | Spell/Skill |
+| Item gained | Acquires an item | No | Item |
+| Item lost | Loses, uses up or gives away an item | No | Item |
+| Relationship starts | A relationship or membership begins | No | Any + type |
+| Relationship ends | A relationship or membership ends | No | Any + type |
+| Achievement earned | Earns an achievement or title | No | Achievement/Title |
+| Rule | How a spell, item, system or mechanic works | No | No |
+| Appears | Notable appearance, useful for "first seen" | No | No |
+| Type change | The entity's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No | No |
+
+**Relationship types:** member of / has member, mentor of / mentored by, owns / owned by, allied with (symmetric), enemy of (symmetric), related to (family, symmetric, with detail in the fact), see also (symmetric).
+
+## Spoiler gating rules
+
+For a reader at position **P**:
+
+1. A fact, name or type reveal is visible if its chapter's position is ≤ P and its book is released.
+2. An entity is visible if at least one of its facts or names is visible.
+3. An entity is shown by its most recent visible name, and labeled with its most recent visible type. If no type is visible yet, no type is shown.
+4. A relationship fact is visible only if **both** entities are visible.
+5. Derived state (inventory, membership, current stats) is calculated only from visible facts.
+6. A superseded fact is shown normally until the fact that supersedes it becomes visible. After that, show the newer fact, and mark the older one as replaced (for example, "believed at the time").
+7. Counts, search suggestions and graphs must never reveal hidden items. No "3 facts locked" messages.
+
+## Entry experience requirements
+
+The design is under review. Don't build the UI until Justin approves it (see `CLAUDE.md`).
+
+- A sticky session header with the current book and chapter, set once and inherited by every fact.
+- Facts come first: the fact text (one sentence or more), then a Subject typeahead. Creating a new entity happens inline (type a name, press Enter, pick a type).
+- Kinds are filtered by the subject's entity type, and new Kinds can be added inline with a duplicate check.
+- Conditional fields: Value and About appear only when the Kind needs them.
+- Fact tags (with a duplicate check), page ref.
+- A "This chapter" list of logged facts with possible-duplicate flags.
+- Phone-first: the save button within thumb reach, typeahead opens as a full-screen sheet on phones, 44px targets.
+- Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required.
+- Optional later: a quick-entry shorthand bar (`@Carl stat Strength 10`).
+
+Reference mockup (desktop): Justin's design canvas "DCC companion — fact entry tool." Exported screenshots go in `/design` once approved.
+
+## Phase plan
+
+0. **Setup:** repo, SvelteKit app, Netlify deploy, Supabase project, single-user login (email and password, sign-ups off), RLS so only Justin writes. Fill in the Commands section of `CLAUDE.md`.
+1. **Schema:** migrations for everything above, the history trigger, `pg_trgm` and seed taxonomy. Justin enters the DCC book and chapter lists himself. Write gating-logic tests with fictional fixtures.
+2. **Design gate:** Justin reviews and revises the entry form (phone and desktop). No UI code until approved.
+3. **Entry form:** per the approved design and the requirements above.
+4. **Cleanup tools:** search, entity timeline page, edit, a list of facts that need attention (`fact_issues`), release a book, merge entities, rename and merge taxonomy terms, view and restore history.
+5. **Book 1 pilot:** Justin logs Book 1. Collect friction points and revise the schema and UI before continuing.
+6. **Backups:** a scheduled export (SQL and CSV) to a place Justin controls.
+7. **Reader prototype (web):** position picker, entity card, growing bio, relationships, stat chart, all gated.
+8. **Native app decision:** based on the prototype, decide between a native app and an installable web app.
+
+## Open decisions
+
+- Chapter structure details for each DCC book (prologues, interludes, numbering), confirmed by Justin.
+- Whether entity tags are needed after all (decided no for now; revisit after the Book 1 pilot).
+- Whether "see related" will also be derived automatically (shared facts or tags) on top of the explicit links.
+- Illustrations: Justin's own artwork per entity (no cover art or official illustrations). Storage via Supabase Storage if needed.
+- Rights and permissions from the author or publisher, before any public release.
