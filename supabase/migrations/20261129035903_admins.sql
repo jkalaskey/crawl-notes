@@ -20,6 +20,11 @@ comment on table public.admins is
 
 alter table public.admins enable row level security;
 
+-- Table-level permission: signed-in users may read (RLS below then narrows it
+-- to their own row). Logged-out visitors get no access at all.
+revoke all on table public.admins from anon, authenticated;
+grant select on table public.admins to authenticated;
+
 -- A signed-in user can see only their own admin row ("am I an admin?").
 -- There are no insert/update/delete rules, so nobody can change this table
 -- through the API. Changes happen in the Supabase SQL editor.
