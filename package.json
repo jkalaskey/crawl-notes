@@ -18,7 +18,7 @@
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run",
-		"db:push": "supabase db push",
+		"db:push": "supabase db push --remote",
 		"db:new": "supabase migration new",
 		"db:types": "supabase gen types typescript --linked --schema public > src/lib/database.types.ts"
 	},
