@@ -4,6 +4,11 @@
 // never touch the hosted Supabase project. Each call to createTestDb() starts
 // a fresh, empty database in memory.
 //
+// PGlite's version is pinned (0.4.x = Postgres 17) to match the hosted
+// Supabase project. Newer PGlite releases run newer Postgres, which would let
+// tests pass on features production doesn't have. If the Supabase project is
+// upgraded, upgrade PGlite to the matching Postgres version too.
+//
 // Supabase provides a few things a plain Postgres doesn't have: the anon and
 // authenticated roles, the auth.users table and the auth.uid() function. The
 // SUPABASE_STANDIN SQL below creates minimal versions of those, so our
