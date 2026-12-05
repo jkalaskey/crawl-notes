@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "migrate-oracle-app": {
+      "commit": "eb191ef09bc0a71c64a3916e5ac9f094021e1c7e",
+      "computedHash": "7a97d64e62f834787c6e51a7577da44e5b215ea195080ae4b2d035932580a91e",
+      "skillPath": "plugin/skills/migrate-oracle-app/SKILL.md",
+      "source": "microsoft/postgres-skills",
+      "sourceType": "github"
+    },
+    "pg-graph": {
+      "commit": "eb191ef09bc0a71c64a3916e5ac9f094021e1c7e",
+      "computedHash": "e4ee019e3461259db5c198577b156accacee3d63d021ff74267f1bf704068ac3",
+      "skillPath": "plugin/skills/pg-graph/SKILL.md",
+      "source": "microsoft/postgres-skills",
+      "sourceType": "github"
+    },
+    "postgresql-best-practices": {
+      "commit": "eb191ef09bc0a71c64a3916e5ac9f094021e1c7e",
+      "computedHash": "4b4a87152b2ab4cc4d9f7725f14c1d745646d14431971316e9858cfea4c4eb62",
+      "skillPath": "plugin/skills/postgresql-best-practices/SKILL.md",
+      "source": "microsoft/postgres-skills",
+      "sourceType": "github"
+    },
+    "update-plugin-release": {
+      "commit": "eb191ef09bc0a71c64a3916e5ac9f094021e1c7e",
+      "computedHash": "c729ea824c79583996cc102c5ebed897785bad6ae4231d465c2c2c67b71901f3",
+      "skillPath": ".github/skills/update-plugin-release/SKILL.md",
+      "source": "microsoft/postgres-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

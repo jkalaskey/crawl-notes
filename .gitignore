@@ -26,3 +26,10 @@ vite.config.ts.timestamp-*
 # Supabase CLI scratch files
 supabase/.temp
 supabase/.branches
+
+# Links to .agents/skills made by the skills installer. They hold an absolute
+# path to this computer, so they only work here.
+/.claude/skills/migrate-oracle-app
+/.claude/skills/pg-graph
+/.claude/skills/postgresql-best-practices
+/.claude/skills/update-plugin-release
