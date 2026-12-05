@@ -24,6 +24,40 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			audit_log: {
+				Row: {
+					change_group_id: string;
+					changed_by: string | null;
+					created_at: string;
+					id: number;
+					old_row: Json | null;
+					operation: string;
+					row_id: string | null;
+					table_name: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					change_group_id: string;
+					changed_by?: string | null;
+					created_at?: string;
+					id?: never;
+					old_row?: Json | null;
+					operation: string;
+					row_id?: string | null;
+					table_name: string;
+				};
+				Update: {
+					change_group_id?: string;
+					changed_by?: string | null;
+					created_at?: string;
+					id?: never;
+					old_row?: Json | null;
+					operation?: string;
+					row_id?: string | null;
+					table_name?: string;
+				};
+				Relationships: [];
+			};
 		};
 		Views: {
 			[_ in never]: never;
