@@ -24,6 +24,17 @@ export default defineConfig({
 					include: ['src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
+			},
+			{
+				// Database tests: run the real migrations in an in-memory Postgres (PGlite).
+				test: {
+					name: 'db',
+					environment: 'node',
+					include: ['tests/db/**/*.test.ts'],
+					// Starting a database takes a moment; allow for it.
+					testTimeout: 20000,
+					hookTimeout: 30000
+				}
 			}
 		]
 	}
