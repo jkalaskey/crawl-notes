@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Working title: **Crawl Notes**. A spoiler-free companion database for the *Dungeon Crawler Carl* series. Justin re-reads the books and logs facts by book and chapter. The facts later feed a reader app that only shows what a reader has reached.
+Working title: **Crawl Notes**. A spoiler-free companion database for the _Dungeon Crawler Carl_ series. Justin re-reads the books and logs facts by book and chapter. The facts later feed a reader app that only shows what a reader has reached.
 
 The full brief, schema and phase plan are in `PROJECT.md`. Read it before starting any phase.
 

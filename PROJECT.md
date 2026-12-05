@@ -2,7 +2,7 @@
 
 ## The idea
 
-A personal, spoiler-free encyclopedia for the *Dungeon Crawler Carl* series. Unlike a wiki, every piece of information is tagged with the book and chapter where it's revealed. A reader sets their progress, and the app only shows what they've already read.
+A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unlike a wiki, every piece of information is tagged with the book and chapter where it's revealed. A reader sets their progress, and the app only shows what they've already read.
 
 **Phase one is the authoring tool.** Justin re-reads the series and logs facts on his phone or desktop as he goes. A reader-facing app comes later and reads from the same database.
 
@@ -42,14 +42,14 @@ A personal, spoiler-free encyclopedia for the *Dungeon Crawler Carl* series. Unl
 - **Kind:** what type of fact it is (Description, Stat, Item gained and so on).
 - **Position:** where a reader is. It's the book number plus the chapter's order within the book, and handles prologues and interludes.
 - **Event-based changes:** state is never overwritten. "Carl gains X" and "Carl loses X" are two facts. Current state (inventory, party membership, stat values) is calculated from the facts up to a position.
-- **Supersede:** a newer fact replaces an older one *inside the story* (a retcon, an in-world correction, a lie revealed). Fixing Justin's own typo or mistake is not a supersede. That's a normal edit, kept in the history.
+- **Supersede:** a newer fact replaces an older one _inside the story_ (a retcon, an in-world correction, a lie revealed). Fixing Justin's own typo or mistake is not a supersede. That's a normal edit, kept in the history.
 - **Released:** a book Justin has finished logging and made public. Readers only ever see facts, names and types from released books.
 
 ## Data model (starting point, expect revisions after the Book 1 pilot)
 
 ### Every table
 
-- `id` is a UUID (a long random ID). The app creates the ID for new facts *before* saving, so a retried save can't create a duplicate. The database default is `gen_random_uuid()`, or `uuidv7()` if the Supabase project runs Postgres 18+.
+- `id` is a UUID (a long random ID). The app creates the ID for new facts _before_ saving, so a retried save can't create a duplicate. The database default is `gen_random_uuid()`, or `uuidv7()` if the Supabase project runs Postgres 18+.
 - `created_at` and `updated_at` (`timestamptz`). `updated_at` is kept current by a trigger (Supabase's `moddatetime`), because Postgres doesn't update it on its own.
 - If a fixed list of values is ever needed, use `text` plus a `CHECK` constraint, not a Postgres `ENUM` type. That makes it easy to change in a migration.
 
@@ -129,24 +129,24 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 
 **Kinds** (definitions keep entries consistent over months; refine them during the pilot):
 
-| Kind | Meaning | Value? | About? |
-|---|---|---|---|
-| Description | What it is or looks like, how it works | No | No |
-| Backstory | History from before the story's present, or revealed past | No | No |
-| Trait | Personality, habit or behavior | No | No |
-| Status change | Dies, transforms, is destroyed, is promoted and so on | Optional text | No |
-| Stat | A stat's value at this point | Number | Stat |
-| Level | Overall level at this point | Number | No |
-| Ability gained | Gains a spell or skill | No | Spell/Skill |
-| Ability level | A spell's or skill's level at this point | Number | Spell/Skill |
-| Item gained | Acquires an item | No | Item |
-| Item lost | Loses, uses up or gives away an item | No | Item |
-| Relationship starts | A relationship or membership begins | No | Any + type |
-| Relationship ends | A relationship or membership ends | No | Any + type |
-| Achievement earned | Earns an achievement or title | No | Achievement/Title |
-| Rule | How a spell, item, system or mechanic works | No | No |
-| Appears | Notable appearance, useful for "first seen" | No | No |
-| Type change | The entity's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No | No |
+| Kind                | Meaning                                                                                               | Value?        | About?            |
+| ------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ----------------- |
+| Description         | What it is or looks like, how it works                                                                | No            | No                |
+| Backstory           | History from before the story's present, or revealed past                                             | No            | No                |
+| Trait               | Personality, habit or behavior                                                                        | No            | No                |
+| Status change       | Dies, transforms, is destroyed, is promoted and so on                                                 | Optional text | No                |
+| Stat                | A stat's value at this point                                                                          | Number        | Stat              |
+| Level               | Overall level at this point                                                                           | Number        | No                |
+| Ability gained      | Gains a spell or skill                                                                                | No            | Spell/Skill       |
+| Ability level       | A spell's or skill's level at this point                                                              | Number        | Spell/Skill       |
+| Item gained         | Acquires an item                                                                                      | No            | Item              |
+| Item lost           | Loses, uses up or gives away an item                                                                  | No            | Item              |
+| Relationship starts | A relationship or membership begins                                                                   | No            | Any + type        |
+| Relationship ends   | A relationship or membership ends                                                                     | No            | Any + type        |
+| Achievement earned  | Earns an achievement or title                                                                         | No            | Achievement/Title |
+| Rule                | How a spell, item, system or mechanic works                                                           | No            | No                |
+| Appears             | Notable appearance, useful for "first seen"                                                           | No            | No                |
+| Type change         | The entity's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No            | No                |
 
 **Relationship types:** member of / has member, mentor of / mentored by, owns / owned by, allied with (symmetric), enemy of (symmetric), related to (family, symmetric, with detail in the fact), see also (symmetric).
 

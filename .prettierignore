@@ -11,3 +11,10 @@ bun.lockb
 # Installed agent skills (kept as published, not reformatted)
 /.agents/
 skills-lock.json
+
+# Claude Code personal settings (ignored by Git, not part of the project)
+.claude/settings.local.json
+
+# Written by tools; keep them as the tools made them
+supabase/config.jsonc
+/.claude/skills/

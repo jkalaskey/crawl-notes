@@ -1,0 +1,4 @@
+# Keep Unix line endings (LF) in every text file, on every computer.
+# Without this, Git on Windows switches files to Windows line endings (CRLF)
+# when it checks them out, and the formatter flags every one of them.
+* text=auto eol=lf

@@ -3,9 +3,5 @@
 	"compilerOptions": {
 		"strict": true
 	},
-	"include": [
-		"src",
-		"vite.config.ts",
-		"prettier.config.js"
-	]
+	"include": ["src", "vite.config.ts", "prettier.config.js"]
 }

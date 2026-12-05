@@ -20,7 +20,7 @@
 		"test": "npm run test:unit -- --run",
 		"db:push": "supabase db push --remote",
 		"db:new": "supabase migration new",
-		"db:types": "supabase gen types typescript --linked --schema public > src/lib/database.types.ts"
+		"db:types": "supabase gen types typescript --linked --schema public > src/lib/database.types.ts && prettier --write src/lib/database.types.ts"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "0.4.6",
