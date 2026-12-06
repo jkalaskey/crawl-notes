@@ -50,6 +50,11 @@ const SUPABASE_STANDIN = `
   $$;
 
   grant usage on schema public to anon, authenticated, service_role;
+
+  -- Like Supabase: new functions in public are callable by these roles
+  -- unless a migration takes that away.
+  alter default privileges in schema public
+    grant execute on functions to anon, authenticated, service_role;
 `;
 
 /** A fresh in-memory database with every migration applied, in file-name order. */

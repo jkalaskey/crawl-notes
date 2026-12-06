@@ -16,16 +16,16 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 
 ### What exists now and what is planned
 
-| Part                                                                              | Status    | Where                     |
-| --------------------------------------------------------------------------------- | --------- | ------------------------- |
-| `admins` table and the `is_admin()` check                                         | Built     | Migration 0 (admins)      |
-| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built     | Migration 1 (foundations) |
-| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built     | Migration 2 (structure)   |
-| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built     | Migration 3 (taxonomy)    |
-| Content tables (entities, names, type reveals, facts, fact tags), `fact_issues`   | Built     | Migration 4 (content)     |
-| Spoiler gating functions for readers                                              | Not built | Next in Phase 1           |
+| Part                                                                              | Status | Where                       |
+| --------------------------------------------------------------------------------- | ------ | --------------------------- |
+| `admins` table and the `is_admin()` check                                         | Built  | Migration 0 (admins)        |
+| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built  | Migration 1 (foundations)   |
+| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built  | Migration 2 (structure)     |
+| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built  | Migration 3 (taxonomy)      |
+| Content tables (entities, names, type reveals, facts, fact tags), `fact_issues`   | Built  | Migration 4 (content)       |
+| Spoiler gating functions for readers (closed until the reader phase)              | Built  | Migration 5 (reader_gating) |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, and `content` (Phase 1, migrations 1–4).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, and `reader_gating` (Phase 1, migrations 1–5).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -458,7 +458,7 @@ The Supabase dashboard (Table Editor and SQL Editor) runs as the database **owne
 
 ### Readers will use gated functions only
 
-In the reader phase, readers will never query the tables directly. They will call **database functions** that take a position and return only what is allowed, for example `facts_at(position)`. The spoiler tests will call those same functions. Until then there is no public read access at all.
+In the reader phase, readers will never query the tables directly. They will call the **reader functions** in section 6, which return only what is allowed. The spoiler tests call those same functions. The functions exist now but nobody can call them yet, not even signed-in users: a migration in the reader phase opens them up. Until then there is no public read access at all.
 
 ### security_invoker on views
 
@@ -470,19 +470,33 @@ A view normally runs with its creator's permissions and skips Row Level Security
 
 ## 6. Spoiler gating rules
 
-These rules come from `PROJECT.md`. **They are not built yet.** They will be implemented as database functions in a later migration, with tests that use fictional fixtures.
+These rules come from `PROJECT.md`. They're built as three database functions (migration 5), and `tests/db/gating.test.ts` checks every rule with a fictional series.
 
 For a reader at position **P**:
 
-1. A fact, name or type reveal is visible if its chapter's position is at or below P and its book is released.
+1. A fact, name, or type reveal is visible if its chapter's position is at or below P and its book is released.
 2. An entity is visible if at least one of its facts or names is visible.
 3. An entity is shown by its most recent visible name and labeled with its most recent visible type. If no type is visible yet, no type is shown.
-4. A relationship fact is visible only if both entities are visible.
+4. A relationship fact is visible only if both entities are visible. **As built, this applies to every fact that points at another entity**, not only relationships, so "gains [an item not yet revealed]" stays hidden too.
 5. Derived state (inventory, membership, current stats) is calculated only from visible facts.
 6. A superseded fact is shown normally until the fact that supersedes it becomes visible. After that, show the newer fact and mark the older one as replaced (for example, "believed at the time").
-7. Counts, search suggestions and graphs must never reveal hidden items. No "3 facts locked" messages.
+7. Counts, search suggestions, and graphs must never reveal hidden items. No "3 facts locked" messages.
 
-Today, the only part of this that exists is the building block: the `position` number and the `is_released` flag on books.
+**Side stories** count only if the reader has read that particular one. Each function takes `side_books_read`, a list of side book IDs, empty by default. A reader can pick a side story and its sequel and skip another. A fact from a book the reader hasn't read would appear with no explanation, so nothing from an unlisted side book shows. Listing a main book or an unreleased book changes nothing.
+
+### The reader functions
+
+Each takes the reader's chapter (`at_chapter`) instead of a position number. The function works out the position and the series from it. Each also takes `side_books_read` (empty unless given).
+
+| Function                                            | Returns                                                                                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reader_facts(at_chapter, side_books_read)`         | Visible facts in story order, with Kind and relationship names. `superseded_by_fact_id` is filled in once the replacing fact is visible (rule 6)                                |
+| `reader_entities(at_chapter, side_books_read)`      | Visible entities with their newest visible name and type. Either can be empty, such as an entity seen in a fact before its name is revealed. Never your internal label or notes |
+| `reader_search(at_chapter, query, side_books_read)` | Up to 20 suggestions, matching only names the reader has reached. Shows the current name plus the name that matched, which may be an older alias                                |
+
+Merged entities never appear. Derived state like an inventory is worked out by the app from `reader_facts` (gains minus losses), so it can only use visible facts.
+
+**How they're safe:** readers have no access to the tables, so these functions run with their owner's access ("security definer") and do the filtering themselves. That makes the filtering the only guard, which is why every rule is tested. Each safeguard was also deliberately broken once to confirm a test catches it.
 
 ## 7. Working with the database
 
@@ -534,7 +548,7 @@ The project runs Postgres 17. That means new rows get their random IDs from `gen
 
 ## 8. Still to build
 
-- **Spoiler gating functions** (next in Phase 1): the only way readers will reach content, such as "facts visible at this position". Each of the 7 gating rules gets tests.
+- **Opening the reader functions** (reader phase): a migration that lets readers call them.
 
 ## 9. Open decisions
 

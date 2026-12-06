@@ -164,6 +164,8 @@ For a reader at position **P**:
 6. A superseded fact is shown normally until the fact that supersedes it becomes visible. After that, show the newer fact, and mark the older one as replaced (for example, "believed at the time").
 7. Counts, search suggestions and graphs must never reveal hidden items. No "3 facts locked" messages.
 
+Side works count only if the reader has marked that side book as read. Readers choose side books individually. The gating functions take the list of side books read.
+
 ## Entry experience requirements
 
 The design is under review. Don't build the UI until Justin approves it (see `CLAUDE.md`).
@@ -199,4 +201,4 @@ Reference mockup (desktop): Justin's design canvas "DCC companion — fact entry
 - Whether "see related" will also be derived automatically (shared facts or tags) on top of the explicit links.
 - Illustrations: Justin's own artwork per entity (no cover art or official illustrations). Storage via Supabase Storage if needed.
 - Rights and permissions from the author or publisher, before any public release.
-- How reader gating treats side works (`is_side_story`), such as a canonical side story that follows a different character. One timeline assumes everyone reads everything in order, so a reader who skips a side work would still see its facts once they pass its slot. Likely rule: side works only count if the reader says they've read them. Decide in the reader phase. A side work that runs alongside a main book, rather than between two, gets a single slot as an approximation.
+- Side works and reader gating (decided 2026-12-05): a side work's facts, names, and types count only if the reader has marked that side book as read. Readers pick side books one by one, so they can read one side story and its sequel but skip another. Still open: whether to group a side book with its sequels (a "side series") so readers can pick the whole group at once. A side work that runs alongside a main book, rather than between two, gets a single slot as an approximation.
