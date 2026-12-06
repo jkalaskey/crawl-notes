@@ -139,6 +139,182 @@ export type Database = {
 					}
 				];
 			};
+			entity_types: {
+				Row: {
+					created_at: string;
+					description: string | null;
+					id: string;
+					name: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					name: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					name?: string;
+					updated_at?: string;
+				};
+				Relationships: [];
+			};
+			kind_entity_types: {
+				Row: {
+					created_at: string;
+					entity_type_id: string;
+					id: string;
+					kind_id: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					entity_type_id: string;
+					id?: string;
+					kind_id: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					entity_type_id?: string;
+					id?: string;
+					kind_id?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'kind_entity_types_entity_type_id_fkey';
+						columns: ['entity_type_id'];
+						isOneToOne: false;
+						referencedRelation: 'entity_types';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'kind_entity_types_kind_id_fkey';
+						columns: ['kind_id'];
+						isOneToOne: false;
+						referencedRelation: 'kinds';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			kind_related_entity_types: {
+				Row: {
+					created_at: string;
+					entity_type_id: string;
+					id: string;
+					kind_id: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					entity_type_id: string;
+					id?: string;
+					kind_id: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					entity_type_id?: string;
+					id?: string;
+					kind_id?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'kind_related_entity_types_entity_type_id_fkey';
+						columns: ['entity_type_id'];
+						isOneToOne: false;
+						referencedRelation: 'entity_types';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'kind_related_entity_types_kind_id_fkey';
+						columns: ['kind_id'];
+						isOneToOne: false;
+						referencedRelation: 'kinds';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			kinds: {
+				Row: {
+					changes_entity_type: boolean;
+					created_at: string;
+					description: string | null;
+					id: string;
+					name: string;
+					needs_related_entity: boolean;
+					needs_relationship_type: boolean;
+					updated_at: string;
+					value_required: boolean;
+					value_type: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					changes_entity_type?: boolean;
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					name: string;
+					needs_related_entity?: boolean;
+					needs_relationship_type?: boolean;
+					updated_at?: string;
+					value_required?: boolean;
+					value_type?: string;
+				};
+				Update: {
+					changes_entity_type?: boolean;
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					name?: string;
+					needs_related_entity?: boolean;
+					needs_relationship_type?: boolean;
+					updated_at?: string;
+					value_required?: boolean;
+					value_type?: string;
+				};
+				Relationships: [];
+			};
+			relationship_types: {
+				Row: {
+					created_at: string;
+					description: string | null;
+					id: string;
+					inverse_name: string | null;
+					is_symmetric: boolean;
+					name: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					inverse_name?: string | null;
+					is_symmetric?: boolean;
+					name: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					inverse_name?: string | null;
+					is_symmetric?: boolean;
+					name?: string;
+					updated_at?: string;
+				};
+				Relationships: [];
+			};
 			series: {
 				Row: {
 					created_at: string;
@@ -160,6 +336,31 @@ export type Database = {
 					id?: string;
 					slug?: string;
 					title?: string;
+					updated_at?: string;
+				};
+				Relationships: [];
+			};
+			tags: {
+				Row: {
+					created_at: string;
+					description: string | null;
+					id: string;
+					name: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					name: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					name?: string;
 					updated_at?: string;
 				};
 				Relationships: [];
