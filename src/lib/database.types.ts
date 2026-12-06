@@ -139,6 +139,179 @@ export type Database = {
 					}
 				];
 			};
+			entities: {
+				Row: {
+					created_at: string;
+					id: string;
+					internal_name: string | null;
+					merged_into_entity_id: string | null;
+					notes: string | null;
+					series_id: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					id?: string;
+					internal_name?: string | null;
+					merged_into_entity_id?: string | null;
+					notes?: string | null;
+					series_id: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					id?: string;
+					internal_name?: string | null;
+					merged_into_entity_id?: string | null;
+					notes?: string | null;
+					series_id?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'entities_merged_into_entity_id_fkey';
+						columns: ['merged_into_entity_id'];
+						isOneToOne: false;
+						referencedRelation: 'entities';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entities_series_id_fkey';
+						columns: ['series_id'];
+						isOneToOne: false;
+						referencedRelation: 'series';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			entity_names: {
+				Row: {
+					created_at: string;
+					entity_id: string;
+					id: string;
+					is_display_name: boolean;
+					name: string;
+					revealed_at_chapter_id: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					entity_id: string;
+					id?: string;
+					is_display_name?: boolean;
+					name: string;
+					revealed_at_chapter_id: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					entity_id?: string;
+					id?: string;
+					is_display_name?: boolean;
+					name?: string;
+					revealed_at_chapter_id?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'entity_names_entity_id_fkey';
+						columns: ['entity_id'];
+						isOneToOne: false;
+						referencedRelation: 'entities';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entity_names_revealed_at_chapter_id_fkey';
+						columns: ['revealed_at_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapter_positions';
+						referencedColumns: ['chapter_id'];
+					},
+					{
+						foreignKeyName: 'entity_names_revealed_at_chapter_id_fkey';
+						columns: ['revealed_at_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapters';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			entity_type_reveals: {
+				Row: {
+					created_at: string;
+					entity_id: string;
+					entity_type_id: string;
+					fact_id: string | null;
+					id: string;
+					revealed_at_chapter_id: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					entity_id: string;
+					entity_type_id: string;
+					fact_id?: string | null;
+					id?: string;
+					revealed_at_chapter_id: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					entity_id?: string;
+					entity_type_id?: string;
+					fact_id?: string | null;
+					id?: string;
+					revealed_at_chapter_id?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'entity_type_reveals_entity_id_fkey';
+						columns: ['entity_id'];
+						isOneToOne: false;
+						referencedRelation: 'entities';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entity_type_reveals_entity_type_id_fkey';
+						columns: ['entity_type_id'];
+						isOneToOne: false;
+						referencedRelation: 'entity_types';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entity_type_reveals_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: true;
+						referencedRelation: 'fact_issues';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'entity_type_reveals_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: true;
+						referencedRelation: 'facts';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entity_type_reveals_revealed_at_chapter_id_fkey';
+						columns: ['revealed_at_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapter_positions';
+						referencedColumns: ['chapter_id'];
+					},
+					{
+						foreignKeyName: 'entity_type_reveals_revealed_at_chapter_id_fkey';
+						columns: ['revealed_at_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapters';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 			entity_types: {
 				Row: {
 					created_at: string;
@@ -163,6 +336,162 @@ export type Database = {
 					updated_at?: string;
 				};
 				Relationships: [];
+			};
+			fact_tags: {
+				Row: {
+					created_at: string;
+					fact_id: string;
+					id: string;
+					tag_id: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					fact_id: string;
+					id?: string;
+					tag_id: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					fact_id?: string;
+					id?: string;
+					tag_id?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'fact_tags_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'fact_issues';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'fact_tags_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'facts';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'fact_tags_tag_id_fkey';
+						columns: ['tag_id'];
+						isOneToOne: false;
+						referencedRelation: 'tags';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			facts: {
+				Row: {
+					body: string;
+					created_at: string;
+					entity_id: string;
+					id: string;
+					kind_id: string;
+					ref: string | null;
+					related_entity_id: string | null;
+					relationship_type_id: string | null;
+					revealed_at_chapter_id: string;
+					sequence: number;
+					supersedes_fact_id: string | null;
+					updated_at: string;
+					value_number: number | null;
+					value_text: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					body: string;
+					created_at?: string;
+					entity_id: string;
+					id?: string;
+					kind_id: string;
+					ref?: string | null;
+					related_entity_id?: string | null;
+					relationship_type_id?: string | null;
+					revealed_at_chapter_id: string;
+					sequence: number;
+					supersedes_fact_id?: string | null;
+					updated_at?: string;
+					value_number?: number | null;
+					value_text?: string | null;
+				};
+				Update: {
+					body?: string;
+					created_at?: string;
+					entity_id?: string;
+					id?: string;
+					kind_id?: string;
+					ref?: string | null;
+					related_entity_id?: string | null;
+					relationship_type_id?: string | null;
+					revealed_at_chapter_id?: string;
+					sequence?: number;
+					supersedes_fact_id?: string | null;
+					updated_at?: string;
+					value_number?: number | null;
+					value_text?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'facts_entity_id_fkey';
+						columns: ['entity_id'];
+						isOneToOne: false;
+						referencedRelation: 'entities';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'facts_kind_id_fkey';
+						columns: ['kind_id'];
+						isOneToOne: false;
+						referencedRelation: 'kinds';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'facts_related_entity_id_fkey';
+						columns: ['related_entity_id'];
+						isOneToOne: false;
+						referencedRelation: 'entities';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'facts_relationship_type_id_fkey';
+						columns: ['relationship_type_id'];
+						isOneToOne: false;
+						referencedRelation: 'relationship_types';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'facts_revealed_at_chapter_id_fkey';
+						columns: ['revealed_at_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapter_positions';
+						referencedColumns: ['chapter_id'];
+					},
+					{
+						foreignKeyName: 'facts_revealed_at_chapter_id_fkey';
+						columns: ['revealed_at_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapters';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'facts_supersedes_fact_id_fkey';
+						columns: ['supersedes_fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'fact_issues';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'facts_supersedes_fact_id_fkey';
+						columns: ['supersedes_fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'facts';
+						referencedColumns: ['id'];
+					}
+				];
 			};
 			kind_entity_types: {
 				Row: {
@@ -397,6 +726,14 @@ export type Database = {
 						referencedColumns: ['id'];
 					}
 				];
+			};
+			fact_issues: {
+				Row: {
+					fact_id: string | null;
+					issue: string | null;
+				};
+				ComputedFields: never;
+				Relationships: [];
 			};
 		};
 		Functions: {
