@@ -16,19 +16,19 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 
 ### What exists now and what is planned
 
-| Part                                                                     | Status    | Where                        |
-| ------------------------------------------------------------------------ | --------- | ---------------------------- |
-| `admins` table and the `is_admin()` check                                | Built     | Migration 0 (admins)         |
-| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table | Built     | Migration 1 (foundations)    |
-| `series`, `books`, `chapters` tables, `chapter_positions` view           | Built     | Migration 2 (structure)      |
-| Taxonomy tables (entity types, Kinds, relationship types, tags)          | Not built | Planned in `PROJECT.md`      |
-| Content tables (entities, names, type reveals, facts, fact tags)         | Not built | Planned in `PROJECT.md`      |
-| Spoiler gating functions for readers                                     | Not built | Planned for the reader phase |
-| Indexes for fuzzy search, `fact_issues` view, seed taxonomy              | Not built | Planned in `PROJECT.md`      |
+| Part                                                                              | Status    | Where                        |
+| --------------------------------------------------------------------------------- | --------- | ---------------------------- |
+| `admins` table and the `is_admin()` check                                         | Built     | Migration 0 (admins)         |
+| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built     | Migration 1 (foundations)    |
+| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built     | Migration 2 (structure)      |
+| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built     | Migration 3 (taxonomy)       |
+| Content tables (entities, names, type reveals, facts, fact tags)                  | Not built | Planned in `PROJECT.md`      |
+| Spoiler gating functions for readers                                              | Not built | Planned for the reader phase |
+| Fuzzy-search indexes on entity names and fact text, `fact_issues` view            | Not built | Planned in `PROJECT.md`      |
 
-The three migration files are `admins` (dated 2026-11-29), `foundations` and `structure` (both dated 2026-12-05). The project plan calls the last two "Phase 1, migration 1" and "migration 2". The admins file is from Phase 0.
+The migration files are `admins` (Phase 0), then `foundations`, `structure` and `taxonomy` (Phase 1, migrations 1–3).
 
-All three tables you can put data in (`series`, `books`, `chapters`) are empty until you add rows yourself. No migration contains series, book or chapter data.
+No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
 ## 2. Tables that exist now
 
@@ -209,6 +209,77 @@ A **view** is a saved question. It looks like a table but holds no data of its o
 
 The view follows the access rules of whoever reads it. See section 5.
 
+### Taxonomy tables
+
+The vocabulary facts are filed with, shared across every series. All of it is data, not code, so you can add, rename or remove terms from the app (or the Table Editor) without a migration. Migration 3 loaded the starting list from `PROJECT.md`: 19 entity types, 16 Kinds and 7 relationship types. There are no tags yet.
+
+**Names in every list are unique ignoring capitals and extra spaces.** "Loot box", "loot box" and " Loot box " count as the same name. The database compares names using `private.normalize_name()`, which lowercases, squeezes runs of spaces to one and trims the ends. A clash shows up as an error ending in `_name_key`, such as `tags_name_key`. Names can't be blank.
+
+Every taxonomy table has `id`, `created_at` and `updated_at`, filled in automatically. They're left out of the field tables below.
+
+#### entity_types
+
+What an entity can be: Character, Place, Item and so on.
+
+| Field         | What it holds                     | Required? |
+| ------------- | --------------------------------- | --------- |
+| `name`        | The type's name                   | Yes       |
+| `description` | When to use it, in your own words | No        |
+
+#### kinds
+
+What sort of fact a fact is: Description, Stat, Item gained and so on. Each Kind's switches decide which fields the entry form shows.
+
+| Field                     | What it holds                                                                                                                              | Required?            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `name`                    | The Kind's name                                                                                                                            | Yes                  |
+| `description`             | Its definition, which keeps entries consistent over months                                                                                 | No                   |
+| `value_type`              | Which value field the form shows: `none`, `number` or `text`                                                                               | Yes (default `none`) |
+| `value_required`          | Whether the value must be filled in                                                                                                        | Yes (default off)    |
+| `needs_related_entity`    | Shows the "About" picker: the item, stat, spell or other entity the fact points at                                                         | Yes (default off)    |
+| `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                            | Yes (default off)    |
+| `changes_entity_type`     | Marks the "Type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
+
+Rules:
+
+- `kinds_required_value_needs_type`: a value can't be required when `value_type` is `none`.
+- `kinds_relationship_needs_related_entity`: a Kind with the relationship picker must also have the "About" picker, because a relationship always points at another entity.
+- `kinds_one_type_change_key`: only one Kind can have `changes_entity_type` on.
+- `value_type` must be one of `none`, `number` or `text`.
+
+In the starting list, Stat, Level and Ability level require a number. Status change has optional text: a short status label such as "Petrified", which lets the reader app show an entity's current status later. Skip it when there's no clean one-word state.
+
+#### kind_entity_types
+
+Which Kinds the entry form offers for a subject of a given type. Each row links one Kind to one entity type (`kind_id`, `entity_type_id`).
+
+- **A Kind with no rows here is offered for every type.** The starting list has none, so every Kind starts out available everywhere.
+- **Adding rows narrows that Kind.** Linking "Level" to Character and Monster means only those two types see "Level". Kinds you haven't linked keep showing everywhere.
+- Each pair can only be linked once (`kind_entity_types_pair_key`).
+
+#### kind_related_entity_types
+
+Which entity types the "About" picker offers for a Kind. Same shape and same rule: no rows means the picker offers every type. The starting list links Stat → Stat, Ability gained and Ability level → Spell or Skill, Item gained and Item lost → Item, and Achievement earned → Achievement or Title. The relationship Kinds have no rows, so they can point at anything.
+
+Deleting a Kind or an entity type also removes its rows in both linking tables. (Kinds and types that facts use will be protected from deletion once the facts table exists.)
+
+#### relationship_types
+
+How two entities are connected.
+
+| Field          | What it holds                                      | Required?              |
+| -------------- | -------------------------------------------------- | ---------------------- |
+| `name`         | How it reads from the subject's side: "mentor of"  | Yes                    |
+| `inverse_name` | How it reads from the other side: "mentored by"    | Only for one-way types |
+| `is_symmetric` | On when it reads the same both ways: "allied with" | Yes (default off)      |
+| `description`  | When to use it                                     | No                     |
+
+Rule `relationship_types_inverse_matches_symmetry`: a two-way (symmetric) type has no inverse name, and a one-way type must have one.
+
+#### tags
+
+Labels for facts. Tags go on facts only, never on whole entities: a tag on an entity would have no chapter attached and could leak spoilers. Fields: `name` (required) and `description`.
+
 ## 3. How positions work
 
 A **position** is a single number for "where a reader is". It is worked out like this:
@@ -286,7 +357,7 @@ How the pieces fit:
 
 - **`admins` table:** the list of accounts allowed to write. Access is changed in one place, not by typing your user ID into every rule.
 - **`private.is_admin()`:** a small function that answers "is the signed-in user listed in `admins`?". Every write rule calls it. It lives in a `private` schema (a folder for database objects) that the website's API cannot reach.
-- **`series`, `books`, `chapters`:** one rule named "Admins can do everything". Admins can read and write. Everyone else sees nothing.
+- **`series`, `books`, `chapters` and the six taxonomy tables:** one rule named "Admins can do everything". Admins can read and write. Everyone else sees nothing. From migration 3 on, `private.allow_admins('public.<table>')` applies this whole setup to a table in one line.
 - **`audit_log`:** admins can read. Nobody can write through the app.
 - **`chapter_positions`:** readable by signed-in users, but the rules of the underlying tables still apply (see the next bullet).
 - **Logged-out visitors:** no access to any of these tables.
@@ -375,15 +446,6 @@ The project runs Postgres 17. That means new rows get their random IDs from `gen
 
 This list comes from `PROJECT.md`. The design may change after the first book is logged.
 
-**Taxonomy** (editable from the app, shared across series, names unique ignoring case and extra spaces). This section will be filled in when that migration lands.
-
-- `entity_types`: the kinds of thing an entity can be (name, description).
-- `kinds`: what type of fact a fact is, with settings for whether it needs a value and an "About" entity.
-- `kind_entity_types`: which Kinds apply to which entity types.
-- `kind_related_entity_types`: which entity types the "About" picker offers for a Kind.
-- `relationship_types`: relationship names, with an inverse name and a symmetric flag.
-- `tags`: tags for facts (not for whole entities).
-
 **Content**
 
 - `entities`: one row per thing in the world. Names and types are stored separately.
@@ -395,7 +457,7 @@ This list comes from `PROJECT.md`. The design may change after the first book is
 
 - `fact_tags`: links facts to tags.
 
-**Also planned:** the `fact_issues` view (facts that no longer fit their Kind), fuzzy-matching indexes, a starting set of taxonomy values, and the spoiler gating functions.
+**Also planned:** the `fact_issues` view (facts that no longer fit their Kind), fuzzy-matching indexes on entity names and fact text, and the spoiler gating functions.
 
 ## 9. Open decisions
 

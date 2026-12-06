@@ -62,16 +62,18 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 
 ### Taxonomy (all editable from the UI, shared across all series)
 
-Names are unique ignoring case and extra spaces (`lower(trim(name))`).
+Names are unique ignoring case and extra spaces, including runs of spaces in the middle (`private.normalize_name(name)`).
 
 - `entity_types`: name, description.
 - `kinds`: name, description, and:
   - `value_type`: `none` | `number` | `text`. Decides which value field the form shows.
   - `value_required`: true/false.
   - `needs_related_entity`: true/false. Shows the "About" picker.
-- `kind_entity_types`: which Kinds apply to which subject entity types. Decides which Kinds the form offers.
+  - `needs_relationship_type`: true/false. Shows the relationship type picker. Requires `needs_related_entity`.
+  - `changes_entity_type`: true/false. Marks the one "Type change" Kind, so the app finds it by this switch and never by its name.
+- `kind_entity_types`: which Kinds apply to which subject entity types. Decides which Kinds the form offers. No rows for a Kind means it's offered for every type; adding rows narrows it. The starting list has none, so every Kind starts out available everywhere.
 - `kind_related_entity_types`: which entity types the "About" picker offers for a Kind (for example, Stat → only Stat entities). No rows means any type.
-- `relationship_types`: name, `inverse_name` ("mentor of" / "mentored by"), `is_symmetric` ("allied with").
+- `relationship_types`: name, `inverse_name` ("mentor of" / "mentored by"), `is_symmetric` ("allied with"), description. A symmetric type has no inverse name; any other type needs one.
 - `tags`: name, description. **Tags apply to facts only**, where they're spoiler-gated along with the fact. Tags on whole entities would have no chapter attached and would leak spoilers; search, relationships, entity type and notes cover Justin's own organizing. Revisit after the Book 1 pilot if a real need shows up.
 
 ### Content
