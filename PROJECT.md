@@ -71,6 +71,7 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
   - `needs_related_entity`: true/false. Shows the "About" picker.
   - `needs_relationship_type`: true/false. Shows the relationship type picker. Requires `needs_related_entity`.
   - `changes_entity_type`: true/false. Marks the one "Type change" Kind, so the app finds it by this switch and never by its name.
+  - `text_template` (optional): a sentence such as `Status change: {value}`, with placeholders `{value}`, `{about}`, `{relationship}`, and `{change}` ("raises to", "lowers to", "stays at", or "is"). Facts of the Kind can then leave `body` empty. The sentence is built each time it's read, never saved, so readers only see names they've reached and renames update everywhere.
 - `kind_entity_types`: which Kinds apply to which subject entity types. Decides which Kinds the form offers. No rows for a Kind means it's offered for every type; adding rows narrows it. The starting list has none, so every Kind starts out available everywhere.
 - `kind_related_entity_types`: which entity types the "About" picker offers for a Kind (for example, Stat → only Stat entities). No rows means any type.
 - `relationship_types`: name, `inverse_name` ("mentor of" / "mentored by"), `is_symmetric` ("allied with"), description. A symmetric type has no inverse name; any other type needs one.
@@ -86,12 +87,13 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
   - `kind_id`.
   - `related_entity_id` (optional): the item, stat, spell or other entity the fact points at. Can't be the same as the subject.
   - `relationship_type_id` (optional): needs a related entity.
-  - `body`: the fact in Justin's words, one sentence or several. Rumors and hints are expressed in the wording ("It's rumored that…").
+  - `body`: the fact in Justin's words, one sentence or several. Rumors and hints are expressed in the wording ("It's rumored that…"). Optional when the Kind has a template; typed text wins over the template.
   - `value_number` (`numeric`) or `value_text` (optional, never both).
   - `revealed_at_chapter_id`.
   - `sequence`: order within the chapter, so "gains X" then "loses X" in the same chapter adds up correctly. Set automatically in the order facts are logged; Justin only touches it (drag to reorder) if he logs something out of order.
   - `supersedes_fact_id` (optional): points from the **newer** fact to the older one it replaces. Logging a correction is a single new row; the older fact isn't touched.
   - `ref`: page or location.
+  - `parent_fact_id` (optional): the lead fact this one is grouped under, for things that happen at the same time because of one action. One level only. A grouped fact always shares its lead's chapter and moves with it. Readers see grouped facts right after their lead.
 - `fact_tags`: join between facts and tags.
 - `audit_log`: history for every table. On every insert, update or delete, a trigger saves the table name, row ID, the operation, the old row (as JSONB; empty for an insert), who made the change, the time, and a `change_group_id`. All rows changed by one action (a merge, a rename) share a group ID so the whole action can be undone together, in reverse order of `id`. Inserts are recorded so undoing an action can remove the rows it created.
 

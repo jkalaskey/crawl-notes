@@ -16,16 +16,17 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 
 ### What exists now and what is planned
 
-| Part                                                                              | Status | Where                       |
-| --------------------------------------------------------------------------------- | ------ | --------------------------- |
-| `admins` table and the `is_admin()` check                                         | Built  | Migration 0 (admins)        |
-| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built  | Migration 1 (foundations)   |
-| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built  | Migration 2 (structure)     |
-| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built  | Migration 3 (taxonomy)      |
-| Content tables (entities, names, type reveals, facts, fact tags), `fact_issues`   | Built  | Migration 4 (content)       |
-| Spoiler gating functions for readers (closed until the reader phase)              | Built  | Migration 5 (reader_gating) |
+| Part                                                                              | Status | Where                                   |
+| --------------------------------------------------------------------------------- | ------ | --------------------------------------- |
+| `admins` table and the `is_admin()` check                                         | Built  | Migration 0 (admins)                    |
+| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built  | Migration 1 (foundations)               |
+| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built  | Migration 2 (structure)                 |
+| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built  | Migration 3 (taxonomy)                  |
+| Content tables (entities, names, type reveals, facts, fact tags), `fact_issues`   | Built  | Migration 4 (content)                   |
+| Spoiler gating functions for readers (closed until the reader phase)              | Built  | Migration 5 (reader_gating)             |
+| Sentence templates on Kinds, grouped facts                                        | Built  | Migration 6 (fact_templates_and_groups) |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, and `reader_gating` (Phase 1, migrations 1–5).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -238,6 +239,7 @@ What sort of fact a fact is: Description, Stat, Item gained and so on. Each Kind
 | `needs_related_entity`    | Shows the "About" picker: the item, stat, spell, or other entity the fact points at                                                        | Yes (default off)    |
 | `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                            | Yes (default off)    |
 | `changes_entity_type`     | Marks the "Type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
+| `text_template`           | A sentence template, such as `Status change: {value}`, so facts of this Kind don't need typing (see "Sentence templates" below)            | No                   |
 
 Rules:
 
@@ -311,19 +313,20 @@ An entity's type over time. Fields: `entity_id`, `entity_type_id`, `revealed_at_
 
 One claim about an entity, in your words.
 
-| Field                    | What it holds                                                                  | Required?         |
-| ------------------------ | ------------------------------------------------------------------------------ | ----------------- |
-| `entity_id`              | The subject                                                                    | Yes               |
-| `kind_id`                | What sort of fact it is                                                        | Yes               |
-| `related_entity_id`      | The "About" entity: the item, stat, spell, or other entity it points at        | No                |
-| `relationship_type_id`   | For relationship facts                                                         | No                |
-| `body`                   | The fact, in your words. Never quoted book text                                | Yes               |
-| `value_number`           | A number value, such as a stat                                                 | No                |
-| `value_text`             | A text value, such as a status                                                 | No                |
-| `revealed_at_chapter_id` | The chapter where it's revealed                                                | Yes               |
-| `sequence`               | Its place in the chapter's list, across all entities                           | Filled in for you |
-| `supersedes_fact_id`     | The older fact this one replaces inside the story (a retcon or a lie revealed) | No                |
-| `ref`                    | Page or location                                                               | No                |
+| Field                    | What it holds                                                                                   | Required?               |
+| ------------------------ | ----------------------------------------------------------------------------------------------- | ----------------------- |
+| `entity_id`              | The subject                                                                                     | Yes                     |
+| `kind_id`                | What sort of fact it is                                                                         | Yes                     |
+| `related_entity_id`      | The "About" entity: the item, stat, spell, or other entity it points at                         | No                      |
+| `relationship_type_id`   | For relationship facts                                                                          | No                      |
+| `body`                   | The fact, in your words. Never quoted book text. Can be left empty when the Kind has a template | Only without a template |
+| `value_number`           | A number value, such as a stat                                                                  | No                      |
+| `value_text`             | A text value, such as a status                                                                  | No                      |
+| `revealed_at_chapter_id` | The chapter where it's revealed                                                                 | Yes                     |
+| `sequence`               | Its place in the chapter's list, across all entities                                            | Filled in for you       |
+| `supersedes_fact_id`     | The older fact this one replaces inside the story (a retcon or a lie revealed)                  | No                      |
+| `ref`                    | Page or location                                                                                | No                      |
+| `parent_fact_id`         | The lead fact this one is grouped under (see "Grouped facts" below)                             | No                      |
 
 Rules the database enforces:
 
@@ -359,6 +362,32 @@ Facts that need attention, one row per problem: `fact_id` and an `issue` code. I
 | `type_reveal_mismatch`      | Its type reveal is on another entity or chapter          |
 | `supersedes_later_fact`     | It replaces a fact revealed after it                     |
 | `wrong_series`              | Its chapter or About entity is from another series       |
+| `text_missing`              | No typed text, and the Kind has no template              |
+
+#### Sentence templates
+
+A Kind can have a `text_template`. A fact of that Kind can leave `body` empty, and the sentence is built from what you entered each time the fact is read. Typed text always wins over the template.
+
+| Placeholder      | Becomes                                                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{value}`        | The value field: "Unconscious", "10" (whole numbers without trailing zeros)                                                                                |
+| `{about}`        | The About entity's name                                                                                                                                    |
+| `{relationship}` | The relationship type, from the subject's side: "mentor of"                                                                                                |
+| `{change}`       | "raises to", "lowers to", or "stays at", compared with the previous value for the same subject, Kind, and About entity. "is" when there's no earlier value |
+
+Starting templates (edit them freely): Status change, Stat, Level, Ability gained, Ability level, Item gained, Item lost, Achievement earned, Relationship starts, and Relationship ends. Kinds about writing, like Description and Trait, have none.
+
+**Why built on read, not saved:** a saved sentence would freeze names. "Item gained: {about}" saved today would use the item's name as you know it, which could be a secret name a Book 1 reader mustn't see. Built on read, you see each entity by its display name (the `fact_texts` view), and readers see only names they've reached. Renames and template edits show up everywhere at once. `{change}` also compares only with values the reader has seen, so skipping a side story can change "lowers to" into "raises to".
+
+#### Grouped facts
+
+A fact can be grouped under a lead fact (`parent_fact_id`), for things that happen at the same time because of one action: "[Hit by a spell]", then "Status change: Unconscious" and "Stat: Dexterity raises to 10".
+
+- One level only: a grouped fact can't have its own group.
+- A grouped fact always shares its lead fact's chapter. Move the lead and its group moves with it. To move a grouped fact on its own, take it out of the group first.
+- Grouped facts can be about other entities than the lead fact.
+- A lead fact can't be deleted while facts are grouped under it.
+- Readers see grouped facts right after their lead fact. If the lead is still hidden from a reader, each grouped fact shows on its own.
 
 #### Merges
 
@@ -488,11 +517,11 @@ For a reader at position **P**:
 
 Each takes the reader's chapter (`at_chapter`) instead of a position number. The function works out the position and the series from it. Each also takes `side_books_read` (empty unless given).
 
-| Function                                            | Returns                                                                                                                                                                         |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reader_facts(at_chapter, side_books_read)`         | Visible facts in story order, with Kind and relationship names. `superseded_by_fact_id` is filled in once the replacing fact is visible (rule 6)                                |
-| `reader_entities(at_chapter, side_books_read)`      | Visible entities with their newest visible name and type. Either can be empty, such as an entity seen in a fact before its name is revealed. Never your internal label or notes |
-| `reader_search(at_chapter, query, side_books_read)` | Up to 20 suggestions, matching only names the reader has reached. Shows the current name plus the name that matched, which may be an older alias                                |
+| Function                                            | Returns                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reader_facts(at_chapter, side_books_read)`         | Visible facts in story order, grouped facts right after their lead. `text` is the typed text or the filled-in template, using only names the reader has reached. `superseded_by_fact_id` is filled in once the replacing fact is visible (rule 6). `parent_fact_id` is set only when the lead fact is visible |
+| `reader_entities(at_chapter, side_books_read)`      | Visible entities with their newest visible name and type. Either can be empty, such as an entity seen in a fact before its name is revealed. Never your internal label or notes                                                                                                                               |
+| `reader_search(at_chapter, query, side_books_read)` | Up to 20 suggestions, matching only names the reader has reached. Shows the current name plus the name that matched, which may be an older alias                                                                                                                                                              |
 
 Merged entities never appear. Derived state like an inventory is worked out by the app from `reader_facts` (gains minus losses), so it can only use visible facts.
 
