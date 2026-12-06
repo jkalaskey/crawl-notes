@@ -49,8 +49,8 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 
 ### Every table
 
-- `id` is a UUID (a long random ID). The app creates the ID for new facts _before_ saving, so a retried save can't create a duplicate. The database default is `gen_random_uuid()`, or `uuidv7()` if the Supabase project runs Postgres 18+.
-- `created_at` and `updated_at` (`timestamptz`). `updated_at` is kept current by a trigger (Supabase's `moddatetime`), because Postgres doesn't update it on its own.
+- `id` is a UUID (a long random ID). The app creates the ID for new facts _before_ saving, so a retried save can't create a duplicate. The database default is `gen_random_uuid()` (the Supabase project runs Postgres 17, so `uuidv7()` isn't available). Exception: `audit_log` uses a counting number, because undo needs the exact order of changes.
+- `created_at` and `updated_at` (`timestamptz`). `updated_at` is kept current by a trigger (`private.set_updated_at()`, hand-written so the test database can run it), because Postgres doesn't update it on its own.
 - If a fixed list of values is ever needed, use `text` plus a `CHECK` constraint, not a Postgres `ENUM` type. That makes it easy to change in a migration.
 
 ### Structure
@@ -91,7 +91,7 @@ Names are unique ignoring case and extra spaces (`lower(trim(name))`).
   - `supersedes_fact_id` (optional): points from the **newer** fact to the older one it replaces. Logging a correction is a single new row; the older fact isn't touched.
   - `ref`: page or location.
 - `fact_tags`: join between facts and tags.
-- `audit_log`: history for every table. On every update or delete, a trigger saves the table name, row ID, the operation, the old row (as JSONB), the time, and a `change_group_id`. All rows changed by one action (a merge, a rename) share a group ID so the whole action can be undone together.
+- `audit_log`: history for every table. On every insert, update or delete, a trigger saves the table name, row ID, the operation, the old row (as JSONB; empty for an insert), who made the change, the time, and a `change_group_id`. All rows changed by one action (a merge, a rename) share a group ID so the whole action can be undone together, in reverse order of `id`. Inserts are recorded so undoing an action can remove the rows it created.
 
 ### Changing an entity's type
 
