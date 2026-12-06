@@ -16,17 +16,16 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 
 ### What exists now and what is planned
 
-| Part                                                                              | Status    | Where                        |
-| --------------------------------------------------------------------------------- | --------- | ---------------------------- |
-| `admins` table and the `is_admin()` check                                         | Built     | Migration 0 (admins)         |
-| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built     | Migration 1 (foundations)    |
-| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built     | Migration 2 (structure)      |
-| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built     | Migration 3 (taxonomy)       |
-| Content tables (entities, names, type reveals, facts, fact tags)                  | Not built | Planned in `PROJECT.md`      |
-| Spoiler gating functions for readers                                              | Not built | Planned for the reader phase |
-| Fuzzy-search indexes on entity names and fact text, `fact_issues` view            | Not built | Planned in `PROJECT.md`      |
+| Part                                                                              | Status    | Where                     |
+| --------------------------------------------------------------------------------- | --------- | ------------------------- |
+| `admins` table and the `is_admin()` check                                         | Built     | Migration 0 (admins)      |
+| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built     | Migration 1 (foundations) |
+| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built     | Migration 2 (structure)   |
+| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built     | Migration 3 (taxonomy)    |
+| Content tables (entities, names, type reveals, facts, fact tags), `fact_issues`   | Built     | Migration 4 (content)     |
+| Spoiler gating functions for readers                                              | Not built | Next in Phase 1           |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure` and `taxonomy` (Phase 1, migrations 1–3).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, and `content` (Phase 1, migrations 1–4).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -236,7 +235,7 @@ What sort of fact a fact is: Description, Stat, Item gained and so on. Each Kind
 | `description`             | Its definition, which keeps entries consistent over months                                                                                 | No                   |
 | `value_type`              | Which value field the form shows: `none`, `number` or `text`                                                                               | Yes (default `none`) |
 | `value_required`          | Whether the value must be filled in                                                                                                        | Yes (default off)    |
-| `needs_related_entity`    | Shows the "About" picker: the item, stat, spell or other entity the fact points at                                                         | Yes (default off)    |
+| `needs_related_entity`    | Shows the "About" picker: the item, stat, spell, or other entity the fact points at                                                        | Yes (default off)    |
 | `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                            | Yes (default off)    |
 | `changes_entity_type`     | Marks the "Type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
 
@@ -261,7 +260,7 @@ Which Kinds the entry form offers for a subject of a given type. Each row links 
 
 Which entity types the "About" picker offers for a Kind. Same shape and same rule: no rows means the picker offers every type. The starting list links Stat → Stat, Ability gained and Ability level → Spell or Skill, Item gained and Item lost → Item, and Achievement earned → Achievement or Title. The relationship Kinds have no rows, so they can point at anything.
 
-Deleting a Kind or an entity type also removes its rows in both linking tables. (Kinds and types that facts use will be protected from deletion once the facts table exists.)
+Deleting a Kind or an entity type also removes its rows in both linking tables. Kinds, types, relationship types, and tags that are in use can't be deleted: the save is refused with a `foreign key` error. Rename or merge them instead.
 
 #### relationship_types
 
@@ -279,6 +278,97 @@ Rule `relationship_types_inverse_matches_symmetry`: a two-way (symmetric) type h
 #### tags
 
 Labels for facts. Tags go on facts only, never on whole entities: a tag on an entity would have no chapter attached and could leak spoilers. Fields: `name` (required) and `description`.
+
+### Content tables
+
+Everything you log. Each name, type and fact points at the chapter where it's revealed, which is what spoiler gating filters on. These tables also have `id`, `created_at` and `updated_at`.
+
+#### entities
+
+One row per thing in the world. Almost nothing about it is fixed, because even names and types are revealed over time.
+
+| Field                   | What it holds                                                                          | Required? |
+| ----------------------- | -------------------------------------------------------------------------------------- | --------- |
+| `series_id`             | The series it belongs to                                                               | Yes       |
+| `internal_name`         | A label for you only, to tell apart entities that share a name ("Bob, the shopkeeper") | No        |
+| `notes`                 | Notes for you only                                                                     | No        |
+| `merged_into_entity_id` | Set when this entity was merged into another (see "Merges" below)                      | No        |
+
+Readers never see `internal_name` or `notes`. The label doesn't have to be unique.
+
+#### entity_names
+
+Every name an entity goes by: real names, aliases, and titles. Fields: `entity_id`, `name`, `revealed_at_chapter_id`, and `is_display_name` (the name you see in the authoring tool; readers see the newest name they've reached). Names don't have to be unique, because two characters can share one. Each entity has at most one display name (`entity_names_one_display_name_key`).
+
+#### entity_type_reveals
+
+An entity's type over time. Fields: `entity_id`, `entity_type_id`, `revealed_at_chapter_id`, and `fact_id`. The newest one in story order is the entity's type at that point.
+
+- One type per entity per chapter (`entity_type_reveals_entity_chapter_key`), so "the newest" is never a tie.
+- `fact_id` links a reveal to the "Type change" fact that recorded it. Deleting that fact deletes the reveal with it. The first type, picked when you create an entity, has no fact.
+
+#### facts
+
+One claim about an entity, in your words.
+
+| Field                    | What it holds                                                                  | Required?         |
+| ------------------------ | ------------------------------------------------------------------------------ | ----------------- |
+| `entity_id`              | The subject                                                                    | Yes               |
+| `kind_id`                | What sort of fact it is                                                        | Yes               |
+| `related_entity_id`      | The "About" entity: the item, stat, spell, or other entity it points at        | No                |
+| `relationship_type_id`   | For relationship facts                                                         | No                |
+| `body`                   | The fact, in your words. Never quoted book text                                | Yes               |
+| `value_number`           | A number value, such as a stat                                                 | No                |
+| `value_text`             | A text value, such as a status                                                 | No                |
+| `revealed_at_chapter_id` | The chapter where it's revealed                                                | Yes               |
+| `sequence`               | Its place in the chapter's list, across all entities                           | Filled in for you |
+| `supersedes_fact_id`     | The older fact this one replaces inside the story (a retcon or a lie revealed) | No                |
+| `ref`                    | Page or location                                                               | No                |
+
+Rules the database enforces:
+
+- `facts_related_entity_not_subject`: the About entity can't be the subject.
+- `facts_relationship_needs_related_entity`: a relationship type needs an About entity.
+- `facts_one_value`: at most one of the two value fields.
+- `facts_not_superseding_itself`: a fact can't replace itself.
+- `facts_chapter_sequence_key`: no two facts share a place in a chapter. Leave `sequence` empty and the fact goes to the end of its chapter. Move a fact to another chapter and it goes to the end of that one.
+- A fact can't be deleted while a newer fact replaces it. Remove the link first.
+
+Rules that depend on the Kind's settings ("Stat needs a number") aren't enforced on save, because Kinds change over time. The `fact_issues` view lists them instead.
+
+#### fact_tags
+
+Links facts to tags (`fact_id`, `tag_id`), each pair once (`fact_tags_pair_key`). Deleting a fact removes its tag links.
+
+#### fact_issues (a view)
+
+Facts that need attention, one row per problem: `fact_id` and an `issue` code. It's the list behind the Phase 4 cleanup screen.
+
+| Code                        | Meaning                                                  |
+| --------------------------- | -------------------------------------------------------- |
+| `value_missing`             | The Kind requires a value and there isn't one            |
+| `value_not_expected`        | There's a value but the Kind has no value field          |
+| `value_wrong_type`          | A number where the Kind wants text, or the reverse       |
+| `about_missing`             | The Kind needs an About entity and there isn't one       |
+| `about_not_expected`        | There's an About entity the Kind doesn't use             |
+| `about_type_not_allowed`    | The About entity's newest type isn't one the Kind allows |
+| `relationship_missing`      | The Kind needs a relationship type and there isn't one   |
+| `relationship_not_expected` | There's a relationship type the Kind doesn't use         |
+| `kind_not_for_type`         | The subject's newest type isn't one the Kind is for      |
+| `type_change_not_recorded`  | A "Type change" fact with no type reveal                 |
+| `type_reveal_mismatch`      | Its type reveal is on another entity or chapter          |
+| `supersedes_later_fact`     | It replaces a fact revealed after it                     |
+| `wrong_series`              | Its chapter or About entity is from another series       |
+
+#### Merges
+
+You merge entities yourself, from the Phase 4 cleanup tools. The database never merges anything on its own. Merging B into A moves B's facts, names, and type reveals to A and sets B's `merged_into_entity_id` to A. B isn't deleted. From then on:
+
+- Any save that points at B lands on A instead. A fact you queued offline before the merge still ends up in the right place.
+- If A is later merged into C, B points straight at C.
+- An entity can't be merged into itself, even through a chain of merges, or into an entity from another series.
+
+Fuzzy-matching indexes on entity names and fact text power the "did you mean…" warnings.
 
 ## 3. How positions work
 
@@ -442,22 +532,9 @@ The project runs Postgres 17. That means new rows get their random IDs from `gen
 | Run tests                    | `npm test`                 |
 | Type check                   | `npm run check`            |
 
-## 8. Planned tables (not built yet)
+## 8. Still to build
 
-This list comes from `PROJECT.md`. The design may change after the first book is logged.
-
-**Content**
-
-- `entities`: one row per thing in the world. Names and types are stored separately.
-- `entity_names`: names, aliases and titles, each with the chapter where it is revealed.
-- `entity_type_reveals`: an entity's type over time, each with the chapter where it is revealed.
-- `facts`: one claim about an entity, in your words, tied to the chapter where it is revealed.
-
-**Joins**
-
-- `fact_tags`: links facts to tags.
-
-**Also planned:** the `fact_issues` view (facts that no longer fit their Kind), fuzzy-matching indexes on entity names and fact text, and the spoiler gating functions.
+- **Spoiler gating functions** (next in Phase 1): the only way readers will reach content, such as "facts visible at this position". Each of the 7 gating rules gets tests.
 
 ## 9. Open decisions
 
