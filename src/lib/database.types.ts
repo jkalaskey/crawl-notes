@@ -737,7 +737,44 @@ export type Database = {
 			};
 		};
 		Functions: {
-			[_ in never]: never;
+			reader_entities: {
+				Args: { at_chapter: string; side_books_read?: string[] };
+				Returns: {
+					entity_id: string;
+					entity_type_id: string;
+					entity_type_name: string;
+					name: string;
+				}[];
+			};
+			reader_facts: {
+				Args: { at_chapter: string; side_books_read?: string[] };
+				Returns: {
+					body: string;
+					chapter_id: string;
+					chapter_position: number;
+					entity_id: string;
+					fact_id: string;
+					kind_id: string;
+					kind_name: string;
+					related_entity_id: string;
+					relationship_inverse_name: string;
+					relationship_name: string;
+					relationship_type_id: string;
+					sequence: number;
+					superseded_by_fact_id: string;
+					supersedes_fact_id: string;
+					value_number: number;
+					value_text: string;
+				}[];
+			};
+			reader_search: {
+				Args: { at_chapter: string; query: string; side_books_read?: string[] };
+				Returns: {
+					entity_id: string;
+					matched_name: string;
+					name: string;
+				}[];
+			};
 		};
 		Enums: {
 			[_ in never]: never;
