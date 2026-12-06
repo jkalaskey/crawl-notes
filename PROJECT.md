@@ -40,7 +40,7 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 - **Entity:** any thing in the world: a character, place, item, spell, party and so on. It has an ID. Almost nothing else about it is fixed, because almost everything is a spoiler at some point. Even its name and its type are revealed over time.
 - **Fact:** one claim about an entity, written in Justin's words (one sentence or several) and tied to the chapter where it's revealed. It should make sense on its own, without the facts around it.
 - **Kind:** what type of fact it is (Description, Stat, Item gained and so on).
-- **Position:** where a reader is. It's the book number plus the chapter's order within the book, and handles prologues and interludes.
+- **Position:** where a reader is. It's the book's place in the reading order plus the chapter's order within the book, and handles prologues and interludes.
 - **Event-based changes:** state is never overwritten. "Carl gains X" and "Carl loses X" are two facts. Current state (inventory, party membership, stat values) is calculated from the facts up to a position.
 - **Supersede:** a newer fact replaces an older one _inside the story_ (a retcon, an in-world correction, a lie revealed). Fixing Justin's own typo or mistake is not a supersede. That's a normal edit, kept in the history.
 - **Released:** a book Justin has finished logging and made public. Readers only ever see facts, names and types from released books.
@@ -56,9 +56,9 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 ### Structure
 
 - `series`: title, slug.
-- `books`: series_id, number, title, `is_released` (true/false, default false). `(series_id, number)` is unique. Releasing a book is one switch that makes all of its facts, names and types visible to readers. There's no per-fact review step, so once a book is released, any new fact or edit in it goes public as soon as it's saved.
+- `books`: series_id, number, `reading_order`, title, `is_side_story` (true/false, default false), `is_released` (true/false, default false). `number` is the published label ("Book 3"); it's empty for a side work that isn't one of the numbered books, and required otherwise. `reading_order` is the book's place in the story's timeline and is what positions are built from, so a side work can be slotted between two books. `(series_id, number)` and `(series_id, reading_order)` are each unique. Releasing a book is one switch that makes all of its facts, names and types visible to readers. There's no per-fact review step, so once a book is released, any new fact or edit in it goes public as soon as it's saved.
 - `chapters`: book_id, `sort_order` (order within the book), `label` ("1", "Prologue", "Interlude 2"). `(book_id, sort_order)` is unique. Justin enters the chapter list per book.
-- **Position** is not stored. A database view, `chapter_positions`, works it out by joining books and chapters: `position = book.number * 1000 + sort_order`. (A stored column can't read from another table, and a view can't go out of date when a book is renumbered.) Facts always point at a `chapter_id`, never a position number, so chapters can be reordered or inserted later without touching any facts.
+- **Position** is not stored. A database view, `chapter_positions`, works it out by joining books and chapters: `position = book.reading_order * 1000 + sort_order`. (A stored column can't read from another table, and a view can't go out of date when books are reordered.) Facts always point at a `chapter_id`, never a position number, so chapters can be reordered or inserted later without touching any facts.
 
 ### Taxonomy (all editable from the UI, shared across all series)
 
@@ -197,3 +197,4 @@ Reference mockup (desktop): Justin's design canvas "DCC companion — fact entry
 - Whether "see related" will also be derived automatically (shared facts or tags) on top of the explicit links.
 - Illustrations: Justin's own artwork per entity (no cover art or official illustrations). Storage via Supabase Storage if needed.
 - Rights and permissions from the author or publisher, before any public release.
+- How reader gating treats side works (`is_side_story`), such as a canonical side story that follows a different character. One timeline assumes everyone reads everything in order, so a reader who skips a side work would still see its facts once they pass its slot. Likely rule: side works only count if the reader says they've read them. Decide in the reader phase. A side work that runs alongside a main book, rather than between two, gets a single slot as an approximation.
