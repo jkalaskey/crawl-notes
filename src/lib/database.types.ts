@@ -58,9 +58,145 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			books: {
+				Row: {
+					created_at: string;
+					id: string;
+					is_released: boolean;
+					is_side_story: boolean;
+					number: number | null;
+					reading_order: number;
+					series_id: string;
+					title: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					id?: string;
+					is_released?: boolean;
+					is_side_story?: boolean;
+					number?: number | null;
+					reading_order: number;
+					series_id: string;
+					title: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					id?: string;
+					is_released?: boolean;
+					is_side_story?: boolean;
+					number?: number | null;
+					reading_order?: number;
+					series_id?: string;
+					title?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'books_series_id_fkey';
+						columns: ['series_id'];
+						isOneToOne: false;
+						referencedRelation: 'series';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			chapters: {
+				Row: {
+					book_id: string;
+					created_at: string;
+					id: string;
+					label: string;
+					sort_order: number;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					book_id: string;
+					created_at?: string;
+					id?: string;
+					label: string;
+					sort_order: number;
+					updated_at?: string;
+				};
+				Update: {
+					book_id?: string;
+					created_at?: string;
+					id?: string;
+					label?: string;
+					sort_order?: number;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'chapters_book_id_fkey';
+						columns: ['book_id'];
+						isOneToOne: false;
+						referencedRelation: 'books';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			series: {
+				Row: {
+					created_at: string;
+					id: string;
+					slug: string;
+					title: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					id?: string;
+					slug: string;
+					title: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					id?: string;
+					slug?: string;
+					title?: string;
+					updated_at?: string;
+				};
+				Relationships: [];
+			};
 		};
 		Views: {
-			[_ in never]: never;
+			chapter_positions: {
+				Row: {
+					book_id: string | null;
+					book_number: number | null;
+					chapter_id: string | null;
+					is_released: boolean | null;
+					is_side_story: boolean | null;
+					label: string | null;
+					position: number | null;
+					reading_order: number | null;
+					series_id: string | null;
+					sort_order: number | null;
+				};
+				ComputedFields: never;
+				Relationships: [
+					{
+						foreignKeyName: 'books_series_id_fkey';
+						columns: ['series_id'];
+						isOneToOne: false;
+						referencedRelation: 'series';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'chapters_book_id_fkey';
+						columns: ['book_id'];
+						isOneToOne: false;
+						referencedRelation: 'books';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 		};
 		Functions: {
 			[_ in never]: never;
