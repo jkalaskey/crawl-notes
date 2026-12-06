@@ -293,6 +293,13 @@ export type Database = {
 						foreignKeyName: 'entity_type_reveals_fact_id_fkey';
 						columns: ['fact_id'];
 						isOneToOne: true;
+						referencedRelation: 'fact_texts';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'entity_type_reveals_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: true;
 						referencedRelation: 'facts';
 						referencedColumns: ['id'];
 					},
@@ -372,6 +379,13 @@ export type Database = {
 						foreignKeyName: 'fact_tags_fact_id_fkey';
 						columns: ['fact_id'];
 						isOneToOne: false;
+						referencedRelation: 'fact_texts';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'fact_tags_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: false;
 						referencedRelation: 'facts';
 						referencedColumns: ['id'];
 					},
@@ -386,11 +400,12 @@ export type Database = {
 			};
 			facts: {
 				Row: {
-					body: string;
+					body: string | null;
 					created_at: string;
 					entity_id: string;
 					id: string;
 					kind_id: string;
+					parent_fact_id: string | null;
 					ref: string | null;
 					related_entity_id: string | null;
 					relationship_type_id: string | null;
@@ -403,11 +418,12 @@ export type Database = {
 				};
 				ComputedFields: never;
 				Insert: {
-					body: string;
+					body?: string | null;
 					created_at?: string;
 					entity_id: string;
 					id?: string;
 					kind_id: string;
+					parent_fact_id?: string | null;
 					ref?: string | null;
 					related_entity_id?: string | null;
 					relationship_type_id?: string | null;
@@ -419,11 +435,12 @@ export type Database = {
 					value_text?: string | null;
 				};
 				Update: {
-					body?: string;
+					body?: string | null;
 					created_at?: string;
 					entity_id?: string;
 					id?: string;
 					kind_id?: string;
+					parent_fact_id?: string | null;
 					ref?: string | null;
 					related_entity_id?: string | null;
 					relationship_type_id?: string | null;
@@ -447,6 +464,27 @@ export type Database = {
 						columns: ['kind_id'];
 						isOneToOne: false;
 						referencedRelation: 'kinds';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'facts_parent_fact_id_fkey';
+						columns: ['parent_fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'fact_issues';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'facts_parent_fact_id_fkey';
+						columns: ['parent_fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'fact_texts';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'facts_parent_fact_id_fkey';
+						columns: ['parent_fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'facts';
 						referencedColumns: ['id'];
 					},
 					{
@@ -482,6 +520,13 @@ export type Database = {
 						columns: ['supersedes_fact_id'];
 						isOneToOne: false;
 						referencedRelation: 'fact_issues';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'facts_supersedes_fact_id_fkey';
+						columns: ['supersedes_fact_id'];
+						isOneToOne: false;
+						referencedRelation: 'fact_texts';
 						referencedColumns: ['fact_id'];
 					},
 					{
@@ -582,6 +627,7 @@ export type Database = {
 					name: string;
 					needs_related_entity: boolean;
 					needs_relationship_type: boolean;
+					text_template: string | null;
 					updated_at: string;
 					value_required: boolean;
 					value_type: string;
@@ -595,6 +641,7 @@ export type Database = {
 					name: string;
 					needs_related_entity?: boolean;
 					needs_relationship_type?: boolean;
+					text_template?: string | null;
 					updated_at?: string;
 					value_required?: boolean;
 					value_type?: string;
@@ -607,6 +654,7 @@ export type Database = {
 					name?: string;
 					needs_related_entity?: boolean;
 					needs_relationship_type?: boolean;
+					text_template?: string | null;
 					updated_at?: string;
 					value_required?: boolean;
 					value_type?: string;
@@ -735,6 +783,14 @@ export type Database = {
 				ComputedFields: never;
 				Relationships: [];
 			};
+			fact_texts: {
+				Row: {
+					fact_id: string | null;
+					text: string | null;
+				};
+				ComputedFields: never;
+				Relationships: [];
+			};
 		};
 		Functions: {
 			reader_entities: {
@@ -749,13 +805,13 @@ export type Database = {
 			reader_facts: {
 				Args: { at_chapter: string; side_books_read?: string[] };
 				Returns: {
-					body: string;
 					chapter_id: string;
 					chapter_position: number;
 					entity_id: string;
 					fact_id: string;
 					kind_id: string;
 					kind_name: string;
+					parent_fact_id: string;
 					related_entity_id: string;
 					relationship_inverse_name: string;
 					relationship_name: string;
@@ -763,6 +819,7 @@ export type Database = {
 					sequence: number;
 					superseded_by_fact_id: string;
 					supersedes_fact_id: string;
+					text: string;
 					value_number: number;
 					value_text: string;
 				}[];
