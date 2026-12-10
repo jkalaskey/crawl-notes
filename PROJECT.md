@@ -172,7 +172,7 @@ Side works count only if the reader has marked that side book as read. Readers c
 
 Claude builds this form in code with Justin's guidance, starting from the reference mockup. It stays front-end only, with mock data, until Justin approves the UI (Phase 3a). Only then is it connected to Supabase (Phase 3b).
 
-- A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter across sessions, so Justin never sets them again until he moves on.
+- A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter, saved with Justin's account so phone and desktop agree, and he never sets them again until he moves on. It also shows whether the current book is released.
 - Facts come first: the fact text (one sentence or more), then a Subject typeahead. Creating a new entity happens inline (type a name, press Enter, pick a type).
 - Kinds are filtered by the subject's entity type, and new Kinds can be added inline with a duplicate check.
 - Conditional fields: Value and About appear only when the Kind needs them.
@@ -207,4 +207,5 @@ Reference mockup (desktop): the design canvas "DCC companion — fact entry tool
 - Whether "see related" will also be derived automatically (shared facts or tags) on top of the explicit links.
 - Illustrations: Justin's own artwork per entity (no cover art or official illustrations). Storage via Supabase Storage if needed.
 - Rights and permissions from the author or publisher, before any public release.
+- Holding back new facts in a released book (deferred until a book is released, or after the Book 1 pilot): a "Released / Not released" toggle in the session header. It starts on "Released" and keeps whatever Justin last set, saved with his account. "Not released" would hold back new facts, names and type reveals from readers. Needs a flag on those three tables and a matching check in the gating functions. Still open: whether edits to public facts are held too, and how held items go public.
 - Side works and reader gating (decided 2026-12-05): a side work's facts, names, and types count only if the reader has marked that side book as read. Readers pick side books one by one, so they can read one side story and its sequel but skip another. Still open: whether to group a side book with its sequels (a "side series") so readers can pick the whole group at once. A side work that runs alongside a main book, rather than between two, gets a single slot as an approximation.
