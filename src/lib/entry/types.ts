@@ -1,0 +1,73 @@
+// The shapes the entry form works with. They follow the database tables
+// (see docs/database.md) but only keep the fields the form needs.
+// In Phase 3b these get filled from Supabase instead of mock data.
+
+export type Book = {
+	id: string;
+	label: string; // "Book 1", or a side work's title
+	title: string;
+	isReleased: boolean;
+};
+
+export type Chapter = {
+	id: string;
+	bookId: string;
+	sortOrder: number;
+	label: string; // "1", "Prologue", "Interlude 2"
+};
+
+export type EntityType = { id: string; name: string };
+
+export type Entity = {
+	id: string;
+	name: string; // the display name
+	typeId: string; // the newest type
+	isNew?: boolean; // created during this session
+};
+
+export type ValueType = 'none' | 'number' | 'text';
+
+export type Kind = {
+	id: string;
+	name: string;
+	description: string;
+	valueType: ValueType;
+	valueRequired: boolean;
+	needsRelatedEntity: boolean;
+	needsRelationshipType: boolean;
+	changesEntityType: boolean;
+	textTemplate: string | null;
+	subjectTypeIds: string[]; // empty = offered for every type
+	aboutTypeIds: string[]; // empty = About picker offers every type
+};
+
+export type RelationshipType = {
+	id: string;
+	name: string;
+	inverseName: string | null;
+	isSymmetric: boolean;
+};
+
+export type Tag = { id: string; name: string; uses: number };
+
+// Where a saved fact is on its way to the database.
+export type SyncState = 'saved' | 'saving' | 'unsynced';
+
+export type Fact = {
+	id: string;
+	chapterId: string;
+	sequence: number;
+	entityId: string;
+	kindId: string;
+	relatedEntityId: string | null;
+	relationshipTypeId: string | null;
+	newTypeId: string | null; // only for the Type change Kind
+	body: string | null; // null when the Kind's template makes the sentence
+	valueNumber: number | null;
+	valueText: string | null;
+	ref: string | null;
+	tagIds: string[];
+	parentFactId: string | null;
+	sync: SyncState;
+	similarTo?: string; // a possible duplicate, described for the flag
+};

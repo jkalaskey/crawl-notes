@@ -1,0 +1,216 @@
+// TEMPORARY (Phase 3a): the prototype's state, kept in memory.
+// In Phase 3b these methods talk to Supabase instead, and the save queue
+// becomes real. The form and its components shouldn't need to change.
+//
+// `$state` (a Svelte feature) makes a value reactive: when it changes, every
+// part of the page that shows it updates.
+
+import * as mock from './mock';
+import { normalizeName } from './similar';
+import { factText } from './template';
+import type { Entity, Fact, Kind, Tag, ValueType } from './types';
+
+// Where the current book and chapter are remembered. In Phase 3b this moves
+// to Justin's account, so phone and desktop agree.
+const POSITION_KEY = 'crawl-notes:position';
+
+let nextId = 1;
+const newId = (prefix: string) => `${prefix}-new-${nextId++}`;
+
+export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence' | 'sync'>;
+
+export class EntryStore {
+	books = mock.books;
+	chapters = mock.chapters;
+	entityTypes = mock.entityTypes;
+	relationshipTypes = mock.relationshipTypes;
+	entities = $state<Entity[]>([...mock.entities]);
+	kinds = $state<Kind[]>([...mock.kinds]);
+	tags = $state<Tag[]>([...mock.tags]);
+	facts = $state<Fact[]>([...mock.facts]);
+
+	chapterId = $state(mock.chapters.find((c) => c.id === 'b1-c4')!.id);
+
+	// Prototype only: pretend the connection is down, to see the unsynced state.
+	offline = $state(false);
+
+	constructor() {
+		const saved = globalThis.localStorage?.getItem(POSITION_KEY);
+		if (saved && this.chapters.some((c) => c.id === saved)) this.chapterId = saved;
+	}
+
+	get chapter() {
+		return this.chapters.find((c) => c.id === this.chapterId)!;
+	}
+
+	get book() {
+		return this.books.find((b) => b.id === this.chapter.bookId)!;
+	}
+
+	// All chapters in reading order: by book, then by place in the book.
+	get orderedChapters() {
+		const bookOrder = (id: string) => this.books.findIndex((b) => b.id === id);
+		return [...this.chapters].sort(
+			(a, b) => bookOrder(a.bookId) - bookOrder(b.bookId) || a.sortOrder - b.sortOrder
+		);
+	}
+
+	setChapter(id: string) {
+		this.chapterId = id;
+		globalThis.localStorage?.setItem(POSITION_KEY, id);
+	}
+
+	stepChapter(direction: -1 | 1) {
+		const list = this.orderedChapters;
+		const next = list[list.findIndex((c) => c.id === this.chapterId) + direction];
+		if (next) this.setChapter(next.id);
+	}
+
+	chapterName(id: string) {
+		const chapter = this.chapters.find((c) => c.id === id)!;
+		const book = this.books.find((b) => b.id === chapter.bookId)!;
+		const label = /^\d+$/.test(chapter.label) ? `Chapter ${chapter.label}` : chapter.label;
+		return `${book.label} · ${label}`;
+	}
+
+	entity(id: string | null) {
+		return this.entities.find((e) => e.id === id) ?? null;
+	}
+
+	typeName(id: string | null) {
+		return this.entityTypes.find((t) => t.id === id)?.name ?? '';
+	}
+
+	kind(id: string | null) {
+		return this.kinds.find((k) => k.id === id) ?? null;
+	}
+
+	// The last earlier value for the same subject, Kind and About entity.
+	previousValue(entityId: string, kindId: string, aboutId: string | null) {
+		const position = (chapterId: string) =>
+			this.orderedChapters.findIndex((c) => c.id === chapterId);
+		const here = position(this.chapterId);
+		const earlier = [
+			...mock.earlierValues.map(([e, k, a, value, chapterId]) => ({
+				e,
+				k,
+				a,
+				value,
+				chapterId,
+				seq: 0
+			})),
+			...this.facts
+				.filter((f) => f.valueNumber !== null)
+				.map((f) => ({
+					e: f.entityId,
+					k: f.kindId,
+					a: f.relatedEntityId,
+					value: f.valueNumber!,
+					chapterId: f.chapterId,
+					seq: f.sequence
+				}))
+		]
+			.filter((v) => v.e === entityId && v.k === kindId && v.a === aboutId)
+			.filter((v) => position(v.chapterId) < here)
+			.sort((a, b) => position(a.chapterId) - position(b.chapterId) || a.seq - b.seq);
+		return earlier.at(-1) ?? null;
+	}
+
+	// A saved fact's sentence: the typed text, or its Kind's template filled in.
+	factSentence(fact: Fact) {
+		const previous =
+			fact.valueNumber !== null
+				? this.previousValue(fact.entityId, fact.kindId, fact.relatedEntityId)
+				: null;
+		return (
+			factText({
+				template: this.kind(fact.kindId)?.textTemplate ?? null,
+				body: fact.body,
+				valueNumber: fact.valueNumber,
+				valueText: fact.valueText,
+				aboutName: this.entity(fact.relatedEntityId)?.name ?? null,
+				relationshipName:
+					this.relationshipTypes.find((r) => r.id === fact.relationshipTypeId)?.name ?? null,
+				previousNumber: previous?.value ?? null
+			}) ?? ''
+		);
+	}
+
+	addEntity(name: string, typeId: string): Entity {
+		const entity = { id: newId('e'), name: name.trim(), typeId, isNew: true };
+		this.entities.push(entity);
+		return entity;
+	}
+
+	addKind(name: string, valueType: ValueType, needsRelatedEntity: boolean): Kind {
+		const kind: Kind = {
+			id: newId('k'),
+			name: name.trim(),
+			description: '',
+			valueType,
+			valueRequired: false,
+			needsRelatedEntity,
+			needsRelationshipType: false,
+			changesEntityType: false,
+			textTemplate: null,
+			subjectTypeIds: [],
+			aboutTypeIds: []
+		};
+		this.kinds.push(kind);
+		return kind;
+	}
+
+	findTag(name: string) {
+		return this.tags.find((t) => normalizeName(t.name) === normalizeName(name)) ?? null;
+	}
+
+	addTag(name: string): Tag {
+		const tag = { id: newId('g'), name: name.trim(), uses: 0 };
+		this.tags.push(tag);
+		return tag;
+	}
+
+	// A grouped fact goes in its lead's chapter, right after the lead's group.
+	saveFact(input: NewFact) {
+		const lead = input.parentFactId ? this.facts.find((f) => f.id === input.parentFactId) : null;
+		const chapterId = lead?.chapterId ?? this.chapterId;
+		const inChapter = this.facts.filter((f) => f.chapterId === chapterId);
+		const fact: Fact = {
+			...input,
+			id: newId('f'),
+			chapterId,
+			sequence: Math.max(0, ...inChapter.map((f) => f.sequence)) + 1,
+			sync: 'saving'
+		};
+		this.facts.push(fact);
+		for (const id of fact.tagIds) {
+			const tag = this.tags.find((t) => t.id === id);
+			if (tag) tag.uses++;
+		}
+		this.sync(fact.id);
+	}
+
+	// Pretends to send a fact to the database. Offline, it stays queued.
+	private sync(id: string) {
+		setTimeout(() => {
+			const fact = this.facts.find((f) => f.id === id);
+			if (fact) fact.sync = this.offline ? 'unsynced' : 'saved';
+		}, 700);
+	}
+
+	get unsyncedCount() {
+		return this.facts.filter((f) => f.sync !== 'saved').length;
+	}
+
+	setOffline(value: boolean) {
+		this.offline = value;
+		if (!value) {
+			for (const fact of this.facts) {
+				if (fact.sync === 'unsynced') {
+					fact.sync = 'saving';
+					this.sync(fact.id);
+				}
+			}
+		}
+	}
+}

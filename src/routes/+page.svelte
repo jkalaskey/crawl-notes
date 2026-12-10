@@ -25,6 +25,8 @@
 		<p>Admin access: no. Add this account to the admins table (see README).</p>
 	{/if}
 
+	<p><a href="/entry">Fact entry (prototype)</a></p>
+
 	<form method="POST" action="/logout">
 		<button type="submit">Sign out</button>
 	</form>

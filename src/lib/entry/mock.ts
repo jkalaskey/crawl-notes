@@ -1,0 +1,230 @@
+// TEMPORARY: placeholder data for the Phase 3a prototype. Replaced by
+// Supabase data in Phase 3b, then deleted.
+//
+// Books, chapters, entities and facts are fictional placeholders (CLAUDE.md,
+// hard rule 2). Entity types, Kinds and relationship types copy the starting
+// taxonomy in PROJECT.md. A few Kinds are narrowed to some subject types
+// here (the real starting list has none) so the prototype shows the filter.
+
+import type { Book, Chapter, Entity, EntityType, Fact, Kind, RelationshipType, Tag } from './types';
+
+export const books: Book[] = [
+	{ id: 'b1', label: 'Book 1', title: 'Test Book One', isReleased: true },
+	{ id: 'b2', label: 'Book 2', title: 'Test Book Two', isReleased: false }
+];
+
+export const chapters: Chapter[] = books.flatMap((book) => [
+	{ id: `${book.id}-pro`, bookId: book.id, sortOrder: 0, label: 'Prologue' },
+	...Array.from({ length: 12 }, (_, i) => ({
+		id: `${book.id}-c${i + 1}`,
+		bookId: book.id,
+		sortOrder: i + 1,
+		label: String(i + 1)
+	}))
+]);
+
+const typeNames = [
+	'Character',
+	'Monster',
+	'Place',
+	'Floor',
+	'Party/Group',
+	'Faction',
+	'Item',
+	'Spell',
+	'Skill',
+	'Class',
+	'Race',
+	'Achievement',
+	'Title',
+	'Loot box',
+	'Buff/Debuff',
+	'Quest',
+	'Stat',
+	'Event',
+	'Term'
+];
+export const entityTypes: EntityType[] = typeNames.map((name) => ({ id: `t-${name}`, name }));
+
+const t = (name: string) => `t-${name}`;
+const living = [t('Character'), t('Monster')];
+
+function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind {
+	return {
+		id: `k-${name}`,
+		name,
+		description,
+		valueType: 'none',
+		valueRequired: false,
+		needsRelatedEntity: false,
+		needsRelationshipType: false,
+		changesEntityType: false,
+		textTemplate: null,
+		subjectTypeIds: [],
+		aboutTypeIds: [],
+		...opts
+	};
+}
+
+export const kinds: Kind[] = [
+	kind('Description', 'What it is or looks like, how it works'),
+	kind('Backstory', "History from before the story's present, or revealed past"),
+	kind('Trait', 'Personality, habit or behavior', { subjectTypeIds: living }),
+	kind('Status change', 'Dies, transforms, is destroyed, is promoted and so on', {
+		valueType: 'text',
+		textTemplate: 'Status change: {value}'
+	}),
+	kind('Stat', "A stat's value at this point", {
+		valueType: 'number',
+		valueRequired: true,
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Stat')],
+		subjectTypeIds: living,
+		textTemplate: 'Stat: {about} {change} {value}'
+	}),
+	kind('Level', 'Overall level at this point', {
+		valueType: 'number',
+		valueRequired: true,
+		subjectTypeIds: living,
+		textTemplate: 'Level {change} {value}'
+	}),
+	kind('Ability gained', 'Gains a spell or skill', {
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Spell'), t('Skill')],
+		subjectTypeIds: living,
+		textTemplate: 'Ability gained: {about}'
+	}),
+	kind('Ability level', "A spell's or skill's level at this point", {
+		valueType: 'number',
+		valueRequired: true,
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Spell'), t('Skill')],
+		subjectTypeIds: living,
+		textTemplate: 'Ability level: {about} {change} {value}'
+	}),
+	kind('Item gained', 'Acquires an item', {
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Item')],
+		textTemplate: 'Item gained: {about}'
+	}),
+	kind('Item lost', 'Loses, uses up or gives away an item', {
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Item')],
+		textTemplate: 'Item lost: {about}'
+	}),
+	kind('Relationship starts', 'A relationship or membership begins', {
+		needsRelatedEntity: true,
+		needsRelationshipType: true,
+		textTemplate: 'Relationship starts: {relationship} {about}'
+	}),
+	kind('Relationship ends', 'A relationship or membership ends', {
+		needsRelatedEntity: true,
+		needsRelationshipType: true,
+		textTemplate: 'Relationship ends: {relationship} {about}'
+	}),
+	kind('Achievement earned', 'Earns an achievement or title', {
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Achievement'), t('Title')],
+		textTemplate: 'Achievement earned: {about}'
+	}),
+	kind('Rule', 'How a spell, item, system or mechanic works'),
+	kind('Appears', 'Notable appearance, useful for "first seen"'),
+	kind('Type change', "The entity's type changes or is revealed. Also records the new type", {
+		changesEntityType: true
+	})
+];
+
+export const relationshipTypes: RelationshipType[] = [
+	{ id: 'r1', name: 'member of', inverseName: 'has member', isSymmetric: false },
+	{ id: 'r2', name: 'mentor of', inverseName: 'mentored by', isSymmetric: false },
+	{ id: 'r3', name: 'owns', inverseName: 'owned by', isSymmetric: false },
+	{ id: 'r4', name: 'allied with', inverseName: null, isSymmetric: true },
+	{ id: 'r5', name: 'enemy of', inverseName: null, isSymmetric: true },
+	{ id: 'r6', name: 'related to', inverseName: null, isSymmetric: true },
+	{ id: 'r7', name: 'see also', inverseName: null, isSymmetric: true }
+];
+
+export const entities: Entity[] = [
+	{ id: 'e1', name: 'Test Character', typeId: t('Character') },
+	{ id: 'e2', name: 'Test Companion', typeId: t('Character') },
+	{ id: 'e3', name: '[Monster A]', typeId: t('Monster') },
+	{ id: 'e4', name: '[Place A]', typeId: t('Place') },
+	{ id: 'e5', name: '[Item A]', typeId: t('Item') },
+	{ id: 'e6', name: '[Item B]', typeId: t('Item') },
+	{ id: 'e7', name: '[Stat A]', typeId: t('Stat') },
+	{ id: 'e8', name: '[Stat B]', typeId: t('Stat') },
+	{ id: 'e9', name: '[Spell A]', typeId: t('Spell') },
+	{ id: 'e10', name: '[Group A]', typeId: t('Party/Group') }
+];
+
+export const tags: Tag[] = [
+	{ id: 'g1', name: 'Test Tag', uses: 14 },
+	{ id: 'g2', name: '[Tag B]', uses: 6 },
+	{ id: 'g3', name: '[Tag C]', uses: 2 }
+];
+
+// Earlier stat values, for "Last logged" and the template's {change} word.
+// Each is a fact in an earlier chapter: [subject, Kind, About, value, chapter].
+export const earlierValues: [string, string, string | null, number, string][] = [
+	['e1', 'k-Stat', 'e7', 8, 'b1-c2'],
+	['e1', 'k-Level', null, 2, 'b1-c3']
+];
+
+function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequence'>): Fact {
+	return {
+		chapterId: 'b1-c4',
+		relatedEntityId: null,
+		relationshipTypeId: null,
+		newTypeId: null,
+		body: null,
+		valueNumber: null,
+		valueText: null,
+		ref: null,
+		tagIds: [],
+		parentFactId: null,
+		sync: 'saved',
+		...f
+	};
+}
+
+export const facts: Fact[] = [
+	fact({
+		id: 'f1',
+		sequence: 1,
+		entityId: 'e1',
+		kindId: 'k-Item gained',
+		relatedEntityId: 'e5',
+		tagIds: ['g1']
+	}),
+	fact({
+		id: 'f2',
+		sequence: 2,
+		entityId: 'e5',
+		kindId: 'k-Description',
+		body: '[Item A] does [something, in your words].',
+		ref: 'p. 47'
+	}),
+	fact({
+		id: 'f3',
+		sequence: 3,
+		entityId: 'e2',
+		kindId: 'k-Trait',
+		body: 'Test Companion [trait you noticed].',
+		similarTo: 'Similar to a fact in Chapter 2'
+	}),
+	fact({
+		id: 'f4',
+		sequence: 4,
+		entityId: 'e1',
+		kindId: 'k-Description',
+		body: 'Test Character is hit by [Spell A].'
+	}),
+	fact({
+		id: 'f5',
+		sequence: 5,
+		entityId: 'e1',
+		kindId: 'k-Status change',
+		valueText: '[Status A]',
+		parentFactId: 'f4'
+	})
+];

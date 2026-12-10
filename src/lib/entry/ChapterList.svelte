@@ -1,0 +1,206 @@
+<!--
+	"This chapter": every fact logged in the current chapter, in order.
+	Grouped facts sit under their lead fact. "+ Related fact" starts a new
+	fact grouped under that one.
+-->
+<script lang="ts">
+	import type { EntryStore } from './store.svelte';
+	import type { Fact } from './types';
+
+	type Props = {
+		store: EntryStore;
+		leadId: string | null;
+		onrelate: (fact: Fact) => void;
+	};
+
+	let { store, leadId, onrelate }: Props = $props();
+
+	const inChapter = $derived(
+		store.facts
+			.filter((f) => f.chapterId === store.chapterId)
+			.sort((a, b) => a.sequence - b.sequence)
+	);
+	const leads = $derived(inChapter.filter((f) => !f.parentFactId));
+	const groupOf = (id: string) => inChapter.filter((f) => f.parentFactId === id);
+	const newEntities = $derived(
+		new Set(inChapter.filter((f) => store.entity(f.entityId)?.isNew).map((f) => f.entityId)).size
+	);
+</script>
+
+{#snippet card(fact: Fact, grouped: boolean)}
+	{@const subject = store.entity(fact.entityId)}
+	<article
+		class="fact"
+		class:flagged={!!fact.similarTo}
+		class:grouped
+		class:active={fact.id === leadId}
+	>
+		<div class="meta">
+			<span class="chip">{store.kind(fact.kindId)?.name}</span>
+			<span class="subject">{subject?.name}</span>
+			{#if subject?.isNew}<span class="chip new">New entity</span>{/if}
+			<span class="sync-state {fact.sync}">
+				{#if fact.sync === 'saving'}Saving…{:else if fact.sync === 'unsynced'}Not synced{/if}
+			</span>
+		</div>
+		<p class="text">{store.factSentence(fact)}</p>
+		{#if fact.tagIds.length || fact.ref}
+			<p class="extra">
+				{#each fact.tagIds as id (id)}<span class="chip">
+						{store.tags.find((t) => t.id === id)?.name}
+					</span>{/each}
+				{#if fact.ref}<span class="ref">{fact.ref}</span>{/if}
+			</p>
+		{/if}
+		{#if fact.similarTo}
+			<p class="flag">{fact.similarTo}. <a href="#compare">Compare</a></p>
+		{/if}
+		{#if !grouped}
+			<button type="button" class="button quiet relate" onclick={() => onrelate(fact)}>
+				+ Related fact
+			</button>
+		{/if}
+	</article>
+{/snippet}
+
+<section class="card list" aria-labelledby="chapter-title">
+	<div class="head">
+		<h2 id="chapter-title">This chapter</h2>
+		<span class="hint">
+			{inChapter.length}
+			{inChapter.length === 1 ? 'fact' : 'facts'}{newEntities ? ` · ${newEntities} new` : ''}
+		</span>
+	</div>
+
+	{#if leads.length === 0}
+		<p class="hint">Nothing logged in {store.chapterName(store.chapterId)} yet.</p>
+	{:else}
+		<ol>
+			{#each leads as fact (fact.id)}
+				<li>
+					{@render card(fact, false)}
+					{#if groupOf(fact.id).length}
+						<ol class="group" aria-label="Related facts">
+							{#each groupOf(fact.id) as child (child.id)}
+								<li>{@render card(child, true)}</li>
+							{/each}
+						</ol>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	{/if}
+</section>
+
+<style>
+	.list {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 20px;
+	}
+
+	.head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 8px;
+	}
+
+	h2 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 1.125rem;
+	}
+
+	ol {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.group {
+		margin: 6px 0 0 16px;
+		padding-left: 12px;
+		border-left: 2px solid var(--line-strong);
+		gap: 6px;
+	}
+
+	.fact {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+	}
+
+	.fact.grouped {
+		padding: 8px 12px;
+	}
+
+	.fact.active {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+
+	.fact.flagged {
+		border-color: var(--warn-line);
+		background: var(--warn-wash);
+	}
+
+	.fact p {
+		margin: 0;
+	}
+
+	.meta,
+	.extra {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.75rem;
+	}
+
+	.subject,
+	.ref {
+		color: var(--ink-soft);
+	}
+
+	.chip.new {
+		background: var(--accent-wash);
+		color: var(--accent-ink);
+	}
+
+	.sync-state {
+		margin-left: auto;
+		color: var(--ink-soft);
+	}
+
+	.sync-state.unsynced {
+		color: var(--warn-ink);
+		font-weight: 500;
+	}
+
+	.text {
+		font-size: 0.875rem;
+	}
+
+	.flag {
+		font-size: 0.75rem;
+		color: var(--warn-ink);
+	}
+
+	.flag a {
+		color: var(--accent-ink);
+	}
+
+	.relate {
+		align-self: flex-start;
+		margin: 0 0 -8px -12px;
+		font-size: var(--text-sm);
+	}
+</style>
