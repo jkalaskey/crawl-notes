@@ -173,15 +173,17 @@ Side works count only if the reader has marked that side book as read. Readers c
 Claude builds this form in code with Justin's guidance, starting from the reference mockup. It stays front-end only, with mock data, until Justin approves the UI (Phase 3a). Only then is it connected to Supabase (Phase 3b).
 
 - A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter, saved with Justin's account so phone and desktop agree, and he never sets them again until he moves on. It also shows whether the current book is released.
-- Facts come first: the fact text (one sentence or more), then a Subject typeahead. Creating a new entity happens inline (type a name, press Enter, pick a type).
-- Kinds are filtered by the subject's entity type, and new Kinds can be added inline with a duplicate check.
+- Field order: Kind, then Subject, then the fact text, because the Kind decides which subjects fit and whether a template can write the sentence. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type).
+- Kinds and subjects filter each other by entity type, and new Kinds can be added inline with a duplicate check.
 - Conditional fields: Value and About appear only when the Kind needs them.
 - Sentence templates: when the Kind has a `text_template`, the fact text is optional. The form shows a live preview of the sentence it will make ("Status change: Unconscious", "Stat: Dexterity raises to 10") and still lets Justin type his own text instead.
 - Grouped facts: a way to log facts that happen at the same time because of one action under a lead fact (for example, an "add a related fact" action on a saved fact). Grouped facts inherit the lead's chapter and can be about other entities. The "This chapter" list shows them under their lead.
-- Fact tags (with a duplicate check), page ref.
+- Fact tags (with a duplicate check).
+- No helper text on the form: labels, errors, duplicate warnings, and the template preview only.
 - A "This chapter" list of logged facts with possible-duplicate flags.
 - Phone-first: the save button within thumb reach, typeahead opens as a full-screen sheet on phones, 44px targets.
 - Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required.
+- A New subject screen for adding entities without logging a fact: name (with a warning when the name is already used or close to one), type, the chapter it first appears in (starting on the header's chapter), and a private label and notes. It lists what was added this session, each with a way to log a fact about it.
 - Optional later: a quick-entry shorthand bar (`@Carl stat Strength 10`).
 
 Reference mockup (desktop): the design canvas "DCC companion — fact entry tool." It's a starting point, not a spec: it predates the schema (its draft/verified states don't exist, and it has no template preview or grouped facts), and it uses real character names that must not carry into the code. Screenshots of the approved UI go in `/design`.

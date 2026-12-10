@@ -5,6 +5,7 @@
 // `$state` (a Svelte feature) makes a value reactive: when it changes, every
 // part of the page that shows it updates.
 
+import { getContext, setContext } from 'svelte';
 import * as mock from './mock';
 import { normalizeName } from './similar';
 import { factText } from './template';
@@ -30,6 +31,15 @@ export class EntryStore {
 	facts = $state<Fact[]>([...mock.facts]);
 
 	chapterId = $state(mock.chapters.find((c) => c.id === 'b1-c4')!.id);
+
+	// A subject handed from the New subject screen to the fact form.
+	pendingSubjectId = $state<string | null>(null);
+
+	takePendingSubject() {
+		const id = this.pendingSubjectId;
+		this.pendingSubjectId = null;
+		return id;
+	}
 
 	// Prototype only: pretend the connection is down, to see the unsynced state.
 	offline = $state(false);
@@ -136,8 +146,21 @@ export class EntryStore {
 		);
 	}
 
-	addEntity(name: string, typeId: string): Entity {
-		const entity = { id: newId('e'), name: name.trim(), typeId, isNew: true };
+	// Created from the fact form, an entity is revealed in the current chapter.
+	addEntity(
+		name: string,
+		typeId: string,
+		details: { firstChapterId?: string; internalName?: string; notes?: string } = {}
+	): Entity {
+		const entity: Entity = {
+			id: newId('e'),
+			name: name.trim(),
+			typeId,
+			isNew: true,
+			firstChapterId: details.firstChapterId ?? this.chapterId,
+			internalName: details.internalName?.trim() || undefined,
+			notes: details.notes?.trim() || undefined
+		};
 		this.entities.push(entity);
 		return entity;
 	}
@@ -214,3 +237,8 @@ export class EntryStore {
 		}
 	}
 }
+
+// Both authoring screens share one store, handed down by their layout.
+const KEY = Symbol('entry-store');
+export const setEntryStore = (store: EntryStore) => setContext(KEY, store);
+export const getEntryStore = () => getContext<EntryStore>(KEY);

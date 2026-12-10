@@ -4,9 +4,15 @@
 	The book and chapter are remembered, so they're only changed when moving on.
 -->
 <script lang="ts">
-	import type { EntryStore } from './store.svelte';
+	import { page } from '$app/state';
+	import { getEntryStore } from './store.svelte';
 
-	let { store }: { store: EntryStore } = $props();
+	const store = getEntryStore();
+
+	const screens = [
+		{ href: '/entry', label: 'Log facts' },
+		{ href: '/subjects/new', label: 'New subject' }
+	];
 
 	let dialog: HTMLDialogElement;
 	let pickBookId = $state('');
@@ -35,6 +41,14 @@
 			<span class="logo" aria-hidden="true">CN</span>
 			<span class="name">Crawl Notes</span>
 		</div>
+
+		<nav aria-label="Authoring screens">
+			{#each screens as screen (screen.href)}
+				<a href={screen.href} aria-current={page.url.pathname === screen.href ? 'page' : undefined}>
+					{screen.label}
+				</a>
+			{/each}
+		</nav>
 
 		<div class="position" role="group" aria-label="Book and chapter for new facts">
 			<button
@@ -152,6 +166,31 @@
 		font-family: var(--font-display);
 		font-weight: 600;
 		font-size: 1.125rem;
+	}
+
+	nav {
+		display: flex;
+		gap: 4px;
+	}
+
+	nav a {
+		display: flex;
+		align-items: center;
+		min-height: var(--touch);
+		padding: 0 12px;
+		border-radius: var(--radius);
+		color: var(--ink-faint);
+		text-decoration: none;
+	}
+
+	nav a:hover {
+		color: #fff;
+	}
+
+	nav a[aria-current='page'] {
+		background: var(--night-raised);
+		color: #fff;
+		font-weight: 500;
 	}
 
 	.position {

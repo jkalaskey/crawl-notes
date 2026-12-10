@@ -44,12 +44,11 @@
 			</span>
 		</div>
 		<p class="text">{store.factSentence(fact)}</p>
-		{#if fact.tagIds.length || fact.ref}
+		{#if fact.tagIds.length}
 			<p class="extra">
 				{#each fact.tagIds as id (id)}<span class="chip">
 						{store.tags.find((t) => t.id === id)?.name}
 					</span>{/each}
-				{#if fact.ref}<span class="ref">{fact.ref}</span>{/if}
 			</p>
 		{/if}
 		{#if fact.similarTo}
@@ -165,8 +164,7 @@
 		font-size: 0.75rem;
 	}
 
-	.subject,
-	.ref {
+	.subject {
 		color: var(--ink-soft);
 	}
 

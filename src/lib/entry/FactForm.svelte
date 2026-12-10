@@ -1,11 +1,13 @@
 <!--
-	The fact entry form. Order: the fact text first, then who it's about,
-	then what Kind of fact it is. Fields the Kind doesn't use stay hidden.
+	The fact entry form. Order: the Kind first (it decides which subjects
+	fit and whether the text can be left to a template), then the subject,
+	then the fact text. Fields the Kind doesn't use stay hidden.
 
 	Saving keeps the subject (the next fact is often about the same one)
 	and clears everything else. Ctrl+Enter (Cmd+Enter on a Mac) saves.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import EntityPicker from './EntityPicker.svelte';
 	import KindPicker from './KindPicker.svelte';
 	import TagInput from './TagInput.svelte';
@@ -22,14 +24,15 @@
 
 	// Form fields
 	let body = $state('');
-	let subjectId = $state<string | null>(null);
+	// Starts on a subject handed over from the New subject screen, if any.
+	// Read once, when the form opens, on purpose.
+	let subjectId = $state<string | null>(untrack(() => store.takePendingSubject()));
 	let kindId = $state<string | null>(null);
 	let aboutId = $state<string | null>(null);
 	let relationshipTypeId = $state('');
 	let newTypeId = $state('');
 	let valueInput = $state('');
 	let tagIds = $state<string[]>([]);
-	let ref = $state('');
 
 	// After a save attempt, problems show and update as they're fixed.
 	let attempted = $state(false);
@@ -118,7 +121,6 @@
 			body: body.trim() || null,
 			valueNumber,
 			valueText,
-			ref: ref.trim() || null,
 			tagIds,
 			parentFactId: leadId
 		});
@@ -131,8 +133,8 @@
 		kindId = null;
 		valueInput = '';
 		tagIds = [];
-		ref = '';
-		textarea.focus();
+		// Back to the top: the next fact starts with its Kind.
+		document.querySelector<HTMLElement>('[data-field="kind"] button')?.focus();
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -156,33 +158,14 @@
 		</div>
 	{/if}
 
-	<div class="field" data-field="body">
-		<label class="label" for="body">
-			Fact
-			{#if kind?.textTemplate}<span class="optional">(optional)</span>{/if}
-		</label>
-		<textarea
-			id="body"
-			class="input body"
-			rows="2"
-			bind:this={textarea}
-			bind:value={body}
-			aria-invalid={!!errors.body}
-			aria-describedby="body-help"
-			placeholder={preview ?? ''}></textarea>
-		<div id="body-help">
-			{#if errors.body}<p class="error">{errors.body}</p>{/if}
-			{#if preview}
-				<p class="preview" class:overridden={!!body.trim()}>
-					<span class="preview-label">
-						{body.trim() ? 'Your text replaces' : 'Leave blank to use'}
-					</span>
-					{preview}
-				</p>
-			{:else}
-				<p class="hint">In your own words. Name first, present tense, stands on its own.</p>
-			{/if}
-		</div>
+	<div data-field="kind" class="field">
+		<KindPicker
+			{store}
+			bind:value={kindId}
+			subjectTypeId={subject?.typeId ?? null}
+			invalid={!!errors.kind}
+		/>
+		{#if errors.kind}<p class="error" id="kind-error">{errors.kind}</p>{/if}
 	</div>
 
 	<div class="pair">
@@ -192,22 +175,13 @@
 				id="subject"
 				label="Subject"
 				bind:value={subjectId}
+				allowedTypeIds={kind?.subjectTypeIds ?? []}
 				excludeId={aboutId}
 				invalid={!!errors.subject}
 				describedby="subject-error"
 			/>
 			{#if errors.subject}<p class="error" id="subject-error">{errors.subject}</p>{/if}
 		</div>
-	</div>
-
-	<div data-field="kind" class="field">
-		<KindPicker
-			{store}
-			bind:value={kindId}
-			subjectTypeId={subject?.typeId ?? null}
-			invalid={!!errors.kind}
-		/>
-		{#if errors.kind}<p class="error" id="kind-error">{errors.kind}</p>{/if}
 	</div>
 
 	{#if kind && (kind.needsRelatedEntity || kind.valueType !== 'none' || kind.changesEntityType)}
@@ -272,8 +246,6 @@
 									previous.chapterId
 								)}
 							</p>
-						{:else if kind.valueType === 'text'}
-							<p class="hint">A short label, if there's a clean one.</p>
 						{/if}
 					</div>
 				</div>
@@ -299,18 +271,38 @@
 		</div>
 	{/if}
 
-	<div class="pair">
-		<TagInput {store} bind:value={tagIds} />
-		<div class="field">
-			<label class="label" for="ref">
-				Page or location <span class="optional">(optional)</span>
-			</label>
-			<input id="ref" class="input" bind:value={ref} placeholder="p. 47" autocomplete="off" />
+	<div class="field" data-field="body">
+		<label class="label" for="body">
+			Fact
+			{#if kind?.textTemplate}<span class="optional">(optional)</span>{/if}
+		</label>
+		<textarea
+			id="body"
+			class="input body"
+			rows="2"
+			bind:this={textarea}
+			bind:value={body}
+			aria-invalid={!!errors.body}
+			aria-describedby="body-help"
+			placeholder={preview ?? ''}></textarea>
+		<div id="body-help">
+			{#if errors.body}<p class="error">{errors.body}</p>{/if}
+			{#if preview}
+				<p class="preview" class:overridden={!!body.trim()}>
+					<span class="preview-label">
+						{body.trim() ? 'Your text replaces' : 'Leave blank to use'}
+					</span>
+					{preview}
+				</p>
+			{/if}
 		</div>
 	</div>
 
+	<div class="pair">
+		<TagInput {store} bind:value={tagIds} />
+	</div>
+
 	<div class="save-bar">
-		<p class="hint shortcut">Ctrl+Enter saves · The chapter stays set</p>
 		<p class="visually-hidden" role="status">{savedMessage}</p>
 		<button type="submit" class="button primary save">
 			{leadId ? 'Save related fact' : 'Save fact'}
@@ -396,7 +388,7 @@
 		z-index: 10;
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 12px;
 		margin: 0 -24px -24px;
 		padding: 12px 24px;
@@ -413,10 +405,6 @@
 		.save-bar {
 			margin: 0 -16px -16px;
 			padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-		}
-
-		.shortcut {
-			display: none;
 		}
 
 		.save {

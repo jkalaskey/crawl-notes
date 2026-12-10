@@ -3,14 +3,12 @@
 	the database. See src/lib/entry/ for the pieces.
 -->
 <script lang="ts">
-	import '#lib/entry/entry.css';
 	import ChapterList from '#lib/entry/ChapterList.svelte';
 	import FactForm from '#lib/entry/FactForm.svelte';
-	import SessionHeader from '#lib/entry/SessionHeader.svelte';
-	import { EntryStore } from '#lib/entry/store.svelte.ts';
+	import { getEntryStore } from '#lib/entry/store.svelte.ts';
 	import type { Fact } from '#lib/entry/types.ts';
 
-	const store = new EntryStore();
+	const store = getEntryStore();
 
 	// The lead fact, while adding facts grouped under it.
 	let leadId = $state<string | null>(null);
@@ -23,20 +21,13 @@
 
 	function relate(fact: Fact) {
 		leadId = fact.id;
-		document.getElementById('body')?.focus();
+		document.querySelector<HTMLElement>('[data-field="kind"] button')?.focus();
 	}
 </script>
 
 <svelte:head>
 	<title>Fact entry · Crawl Notes</title>
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link
-		rel="stylesheet"
-		href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-	/>
 </svelte:head>
-
-<SessionHeader {store} />
 
 <main class="layout">
 	<div class="form-column">

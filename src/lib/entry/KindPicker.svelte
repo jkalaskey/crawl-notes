@@ -155,10 +155,6 @@
 			</label>
 		</div>
 
-		<p class="hint">
-			Add a description, sentence template and which types it applies to later, from the Kinds list.
-		</p>
-
 		<div class="actions">
 			<button type="button" class="button" onclick={cancel}>Cancel</button>
 			<button

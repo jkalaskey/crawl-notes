@@ -23,6 +23,9 @@ export type Entity = {
 	name: string; // the display name
 	typeId: string; // the newest type
 	isNew?: boolean; // created during this session
+	firstChapterId?: string; // where its name and first type are revealed
+	internalName?: string; // a label only Justin sees
+	notes?: string; // notes only Justin sees
 };
 
 export type ValueType = 'none' | 'number' | 'text';
@@ -65,7 +68,6 @@ export type Fact = {
 	body: string | null; // null when the Kind's template makes the sentence
 	valueNumber: number | null;
 	valueText: string | null;
-	ref: string | null;
 	tagIds: string[];
 	parentFactId: string | null;
 	sync: SyncState;

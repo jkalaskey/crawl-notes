@@ -179,7 +179,6 @@ function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequ
 		body: null,
 		valueNumber: null,
 		valueText: null,
-		ref: null,
 		tagIds: [],
 		parentFactId: null,
 		sync: 'saved',
@@ -201,8 +200,7 @@ export const facts: Fact[] = [
 		sequence: 2,
 		entityId: 'e5',
 		kindId: 'k-Description',
-		body: '[Item A] does [something, in your words].',
-		ref: 'p. 47'
+		body: '[Item A] does [something, in your words].'
 	}),
 	fact({
 		id: 'f3',
