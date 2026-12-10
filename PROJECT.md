@@ -65,13 +65,15 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 Names are unique ignoring case and extra spaces, including runs of spaces in the middle (`private.normalize_name(name)`).
 
 - `entity_types`: name, description.
-- `entity_subtypes`: entity_type_id, name, description. A finer kind within one type (Character → Earthling, Item → Consumable, Loot box → Bronze). Names are unique within a type; two types can each have a sub-type with the same name. Kinds follow the type, not the sub-type.
+- `entity_subtypes`: entity_type_id, name, description. A finer kind within one type (Character → Native, Item → Consumable, Loot box → Bronze). Names are unique within a type; two types can each have a sub-type with the same name. Kinds follow the type, not the sub-type.
+- `name_types`: name, description, `is_main_name` (true/false). What sort of name a name is (Name, Nickname). A name whose type has `is_main_name` on is the subject's name, and readers see the newest one; other names, like nicknames, are listed as "also known as" and never replace it. The app finds main names by this switch, never by the type's name.
 - `kinds`: name, description, and:
   - `value_type`: `none` | `number` | `text`. Decides which value field the form shows.
   - `value_required`: true/false.
   - `needs_related_entity`: true/false. Shows the "About" picker.
   - `needs_relationship_type`: true/false. Shows the relationship type picker. Requires `needs_related_entity`.
   - `changes_entity_type`: true/false. Marks the one "Type change" Kind, so the app finds it by this switch and never by its name.
+  - `adds_name`: true/false. Marks the one "New name" Kind, found the same way. A Kind can't have both switches on.
   - `text_template` (optional): a sentence such as `Status change: {value}`, with placeholders `{value}`, `{about}`, `{relationship}`, and `{change}` ("raises to", "lowers to", "stays at", or "is"). Facts of the Kind can then leave `body` empty. The sentence is built each time it's read, never saved, so readers only see names they've reached and renames update everywhere.
 - `kind_entity_types`: which Kinds apply to which subject entity types. Decides which Kinds the form offers. No rows for a Kind means it's offered for every type; adding rows narrows it. The starting list has none, so every Kind starts out available everywhere.
 - `kind_related_entity_types`: which entity types the "About" picker offers for a Kind (for example, Stat → only Stat entities). No rows means any type.
@@ -81,7 +83,7 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
 ### Content
 
 - `entities`: series_id, `internal_name` (for Justin only, never shown to readers), notes (for Justin only), `merged_into_entity_id` (optional, see Merging).
-- `entity_names`: entity_id, name, `revealed_at_chapter_id`, `is_display_name` (the name Justin sees in the authoring tool; never used for readers). Handles aliases, titles and secret identities. Names don't have to be unique, because two characters can share a name.
+- `entity_names`: entity_id, name, `name_type_id` (required), `revealed_at_chapter_id`, `is_display_name` (the name Justin sees in the authoring tool; never used for readers), `fact_id` (optional: the "New name" fact that recorded it). Handles nicknames, aliases, titles, and secret identities. Names don't have to be unique, because two characters can share a name.
 - `entity_type_reveals`: entity_id, entity_type_id, `entity_subtype_id` (optional), `revealed_at_chapter_id`. An entity's type and sub-type can change during the story, so they're tracked over time like names. The newest row is the entity's current type and sub-type. An entity has at most one sub-type at a time, and it must belong to the row's type. A sub-type is never required, even for a type that has some, because it may be revealed later than the type.
 - `facts`:
   - `entity_id`: the subject.
@@ -101,6 +103,10 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
 ### Changing an entity's type
 
 Logging a **Type change** fact also adds an `entity_type_reveals` row at the same chapter, in one save. Justin enters it once, so the fact and the type record can't disagree. A change of sub-type alone (same type, new sub-type) is also a Type change. In the authoring form, the Kinds menu follows the entity's newest type.
+
+### Adding a name
+
+Logging a **New name** fact also adds an `entity_names` row at the same chapter, in one save, the same way a Type change records a type. The form asks for the name and its name type (Name, Nickname, or a new one added inline). Deleting the fact deletes the name with it. The first name, given when a subject is created, is a main name and has no fact.
 
 ### Merging
 
@@ -130,11 +136,11 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 
 ## Starting taxonomy (seed data, editable later)
 
-**Entity types:** Character, Mob (common mobs, not including named bosses), Boss (named bosses), Pet, Place, Floor, Party/Group, Faction, Item, Spell, Skill, Class, Race, Achievement, Title, Loot box, Buff/Debuff, Quest, Stat, Event, Term.
+**Entity types:** Character, Mob (common mobs, not including named bosses), Boss (named bosses), Pet, Location, Floor, Party/Group, Faction, Item, Spell, Skill, Class, Race, Achievement, Title, Loot box, Buff/Debuff, Quest, Stat, Key event, Term, Deity, AI, System (the dungeon crawl as a whole).
 
 **Sub-types:**
 
-- Character: Earthling (someone on Earth who is not in the dungeon), Earth Crawler, Former Crawler, Dungeon Admin, NPC, Alien, Syndicate.
+- Character: Native (someone on Earth who is not in the dungeon), Earth Crawler, Former Crawler, Dungeon Admin, NPC, Alien, Syndicate.
 - Item: Consumable, Gear.
 - Loot box: Bronze, Silver, Gold, Platinum, Legendary, Celestial, Benefactor.
 
@@ -158,8 +164,11 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 | Rule                | How a spell, item, system or mechanic works                                                           | No            | No                |
 | Appears             | Notable appearance, useful for "first seen"                                                           | No            | No                |
 | Type change         | The entity's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No            | No                |
+| New name            | A new name, nickname, or other name is revealed. Also records the name (see "Adding a name")          | No            | No                |
 
-**Relationship types:** member of / has member, mentor of / mentored by, owns / owned by, allied with (symmetric), enemy of (symmetric), related to (family, symmetric, with detail in the fact), see also (symmetric).
+**Name types:** Name (main name), Nickname.
+
+**Relationship types:** member of / has member, mentor of / mentored by, owns / owned by, allied with (symmetric), enemy of (symmetric), related to (family, symmetric, with detail in the fact), see also (symmetric), sponsors / sponsored by.
 
 ## Spoiler gating rules
 
@@ -168,7 +177,7 @@ For a reader at position **P**, where P is the chapter they're reading now:
 1. A fact, name or type reveal is visible if its chapter's position is < P and its book is released. The reader's own chapter is excluded because they're partway through it. Someone who enters Chapter 5 sees everything up to the end of Chapter 4.
    - "The chapter before" means the previous chapter the reader counts in reading order, not the chapter number minus one. That way it works across book boundaries, prologues, and interludes, and it skips side books the reader hasn't marked as read. Entering the first chapter of the series shows nothing.
 2. An entity is visible if at least one of its facts or names is visible.
-3. An entity is shown by its most recent visible name, and labeled with its most recent visible type and sub-type. If no type is visible yet, no type is shown.
+3. An entity is shown by its most recent visible **main** name (a name whose type has `is_main_name` on), or, before any main name is visible, its most recent visible name of any type. Its other visible names, such as nicknames, can be listed as "also known as". It's labeled with its most recent visible type and sub-type. If no type is visible yet, no type is shown.
 4. A relationship fact is visible only if **both** entities are visible.
 5. Derived state (inventory, membership, current stats) is calculated only from visible facts.
 6. A superseded fact is shown normally until the fact that supersedes it becomes visible. After that, show the newer fact, and mark the older one as replaced (for example, "believed at the time").
@@ -183,7 +192,7 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter, saved with Justin's account so phone and desktop agree, and he never sets them again until he moves on. It also shows whether the current book is released.
 - Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type, then an optional sub-type if the type has any).
 - Which Kinds apply to a type can be changed from the Kind picker ("Edit list"). New Kinds can be added inline with a duplicate check, and apply to the subject's type.
-- Conditional fields: Value and About appear only when the Kind needs them.
+- Conditional fields: Value and About appear only when the Kind needs them. The Type change Kind adds New type and an optional New sub-type; the New name Kind adds Name and Name type (with "+ New name type").
 - Sentence templates: when the Kind has a `text_template`, the fact text is optional. The form shows a live preview of the sentence it will make ("Status change: Unconscious", "Stat: Dexterity raises to 10") and still lets Justin type his own text instead.
 - Grouped facts: a way to log facts that happen at the same time because of one action under a lead fact (for example, an "add a related fact" action on a saved fact). Grouped facts inherit the lead's chapter and can be about other entities. The "This chapter" list shows them under their lead.
 - Fact tags (with a duplicate check).

@@ -13,6 +13,7 @@ let otherUserId: string;
 const TABLES = [
 	'entity_types',
 	'entity_subtypes',
+	'name_types',
 	'kinds',
 	'kind_entity_types',
 	'kind_related_entity_types',
@@ -50,6 +51,10 @@ describe('unique names', () => {
 			[
 				"insert into public.kinds (name) values ('[Kind A]')",
 				"insert into public.kinds (name) values ('[kind a]')"
+			],
+			[
+				"insert into public.name_types (name) values ('[Name Type A]')",
+				"insert into public.name_types (name) values ('[name  type A]')"
 			],
 			[
 				"insert into public.tags (name) values ('[Tag A]')",
@@ -176,6 +181,15 @@ describe('kinds', () => {
 		).rejects.toThrow(/kinds_relationship_needs_related_entity/);
 	});
 
+	it('allows only one "adds a name" Kind, which can’t also change the type', async () => {
+		await expect(
+			asAdmin("insert into public.kinds (name, adds_name) values ('[Kind G]', true)")
+		).rejects.toThrow(/kinds_one_adds_name_key/);
+		await expect(
+			asAdmin('update public.kinds set adds_name = true where changes_entity_type')
+		).rejects.toThrow(/kinds_one_job/);
+	});
+
 	it('allows only one "changes entity type" Kind', async () => {
 		await expect(
 			asAdmin("insert into public.kinds (name, changes_entity_type) values ('[Kind E]', true)")
@@ -261,6 +275,7 @@ describe('starting list', () => {
 			select
 				(select count(*)::int from public.entity_types) as entity_types,
 				(select count(*)::int from public.entity_subtypes) as entity_subtypes,
+				(select count(*)::int from public.name_types) as name_types,
 				(select count(*)::int from public.kinds) as kinds,
 				(select count(*)::int from public.relationship_types) as relationship_types,
 				(select count(*)::int from public.kind_related_entity_types) as about_links,
@@ -268,10 +283,11 @@ describe('starting list', () => {
 				(select count(*)::int from public.tags) as tags
 		`);
 		expect(rows[0]).toEqual({
-			entity_types: 21,
+			entity_types: 24,
 			entity_subtypes: 16,
-			kinds: 16,
-			relationship_types: 7,
+			name_types: 2,
+			kinds: 17,
+			relationship_types: 8,
 			about_links: 9,
 			subject_links: 0,
 			tags: 0
@@ -287,8 +303,17 @@ describe('starting list', () => {
 		expect(rows).toEqual([]);
 	});
 
-	it('has exactly one Kind that changes the entity type', async () => {
-		const { rows } = await db.query('select * from public.kinds where changes_entity_type');
+	it('has exactly one Kind that changes the entity type, and one that adds a name', async () => {
+		const { rows } = await db.query<{ type_change: number; new_name: number }>(`
+			select
+				(select count(*)::int from public.kinds where changes_entity_type) as type_change,
+				(select count(*)::int from public.kinds where adds_name) as new_name
+		`);
+		expect(rows[0]).toEqual({ type_change: 1, new_name: 1 });
+	});
+
+	it('has exactly one main name type', async () => {
+		const { rows } = await db.query('select * from public.name_types where is_main_name');
 		expect(rows).toHaveLength(1);
 	});
 });
@@ -362,6 +387,6 @@ describe('access', () => {
 			adminId,
 			async (tx) => (await tx.query('select * from public.kinds')).rows
 		);
-		expect(rows).toHaveLength(16);
+		expect(rows).toHaveLength(17);
 	});
 });

@@ -26,8 +26,10 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 | Spoiler gating functions for readers (closed until the reader phase)              | Built  | Migration 5 (reader_gating)             |
 | Sentence templates on Kinds, grouped facts                                        | Built  | Migration 6 (fact_templates_and_groups) |
 | Entity sub-types, Mob/Boss/Pet types, sub-types for readers                       | Built  | Migration 7 (entity_subtypes)           |
+| Renamed and added types, Native, "sponsors" relationship                          | Built  | Migration 8 (taxonomy_updates)          |
+| Name types, the "New name" Kind, main names for readers, `reader_names`           | Built  | Migration 9 (name_types)                |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes` (migration 7).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, and `name_types` (migrations 7–9).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -212,7 +214,7 @@ The view follows the access rules of whoever reads it. See section 5.
 
 ### Taxonomy tables
 
-The vocabulary facts are filed with, shared across every series. All of it is data, not code, so you can add, rename or remove terms from the app (or the Table Editor) without a migration. Migrations 3 and 7 loaded the starting list from `PROJECT.md`: 21 entity types, 16 sub-types, 16 Kinds, and 7 relationship types. There are no tags yet.
+The vocabulary facts are filed with, shared across every series. All of it is data, not code, so you can add, rename or remove terms from the app (or the Table Editor) without a migration. Migrations 3, 7, 8, and 9 loaded the starting list from `PROJECT.md`: 24 entity types, 16 sub-types, 2 name types, 17 Kinds, and 8 relationship types. There are no tags yet.
 
 **Names in every list are unique ignoring capitals and extra spaces.** "Loot box", "loot box" and " Loot box " count as the same name. The database compares names using `private.normalize_name()`, which lowercases, squeezes runs of spaces to one and trims the ends. A clash shows up as an error ending in `_name_key`, such as `tags_name_key`. Names can't be blank.
 
@@ -220,7 +222,7 @@ Every taxonomy table has `id`, `created_at` and `updated_at`, filled in automati
 
 #### entity_types
 
-What an entity can be: Character, Place, Item and so on.
+What an entity can be: Character, Location, Item, and so on.
 
 | Field         | What it holds                     | Required? |
 | ------------- | --------------------------------- | --------- |
@@ -229,7 +231,7 @@ What an entity can be: Character, Place, Item and so on.
 
 #### entity_subtypes
 
-A finer kind within one entity type: Character → Earthling, Item → Consumable, Loot box → Bronze. Optional: an entity doesn't need one, even when its type has some.
+A finer kind within one entity type: Character → Native, Item → Consumable, Loot box → Bronze. Optional: an entity doesn't need one, even when its type has some.
 
 | Field            | What it holds                     | Required? |
 | ---------------- | --------------------------------- | --------- |
@@ -254,6 +256,7 @@ What sort of fact a fact is: Description, Stat, Item gained and so on. Each Kind
 | `needs_related_entity`    | Shows the "About" picker: the item, stat, spell, or other entity the fact points at                                                        | Yes (default off)    |
 | `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                            | Yes (default off)    |
 | `changes_entity_type`     | Marks the "Type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
+| `adds_name`               | Marks the "New name" Kind, which also records a name. Found by this switch too                                                             | Yes (default off)    |
 | `text_template`           | A sentence template, such as `Status change: {value}`, so facts of this Kind don't need typing (see "Sentence templates" below)            | No                   |
 
 Rules:
@@ -261,9 +264,23 @@ Rules:
 - `kinds_required_value_needs_type`: a value can't be required when `value_type` is `none`.
 - `kinds_relationship_needs_related_entity`: a Kind with the relationship picker must also have the "About" picker, because a relationship always points at another entity.
 - `kinds_one_type_change_key`: only one Kind can have `changes_entity_type` on.
+- `kinds_one_adds_name_key`: only one Kind can have `adds_name` on.
+- `kinds_one_job`: a Kind can't have both `changes_entity_type` and `adds_name` on.
 - `value_type` must be one of `none`, `number` or `text`.
 
 In the starting list, Stat, Level and Ability level require a number. Status change has optional text: a short status label such as "Petrified", which lets the reader app show an entity's current status later. Skip it when there's no clean one-word state.
+
+#### name_types
+
+What sort of name a name is: Name, Nickname, and any you add.
+
+| Field          | What it holds                                                                                                                                | Required?         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `name`         | The name type's name                                                                                                                         | Yes               |
+| `description`  | When to use it                                                                                                                               | No                |
+| `is_main_name` | On: names of this type are the subject's name, and readers see the newest one. Off: listed as "also known as", never replacing the main name | Yes (default off) |
+
+The starting list has Name (on) and Nickname (off). A name type in use can't be deleted.
 
 #### kind_entity_types
 
@@ -315,7 +332,7 @@ Readers never see `internal_name` or `notes`. The label doesn't have to be uniqu
 
 #### entity_names
 
-Every name an entity goes by: real names, aliases, and titles. Fields: `entity_id`, `name`, `revealed_at_chapter_id`, and `is_display_name` (the name you see in the authoring tool; readers see the newest name they've reached). Names don't have to be unique, because two characters can share one. Each entity has at most one display name (`entity_names_one_display_name_key`).
+Every name an entity goes by: real names, nicknames, aliases, and titles. Fields: `entity_id`, `name`, `name_type_id` (required), `revealed_at_chapter_id`, `is_display_name` (the name you see in the authoring tool; readers see their own, see rule 3 in section 6), and `fact_id` (the "New name" fact that recorded it, if any; deleting that fact deletes the name). Names don't have to be unique, because two characters can share one. Each entity has at most one display name (`entity_names_one_display_name_key`).
 
 #### entity_type_reveals
 
@@ -376,6 +393,8 @@ Facts that need attention, one row per problem: `fact_id` and an `issue` code. I
 | `kind_not_for_type`         | The subject's newest type isn't one the Kind is for      |
 | `type_change_not_recorded`  | A "Type change" fact with no type reveal                 |
 | `type_reveal_mismatch`      | Its type reveal is on another entity or chapter          |
+| `name_not_recorded`         | A "New name" fact with no name linked to it              |
+| `name_mismatch`             | Its name is on another entity or chapter                 |
 | `supersedes_later_fact`     | It replaces a fact revealed after it                     |
 | `wrong_series`              | Its chapter or About entity is from another series       |
 | `text_missing`              | No typed text, and the Kind has no template              |
@@ -515,13 +534,13 @@ A view normally runs with its creator's permissions and skips Row Level Security
 
 ## 6. Spoiler gating rules
 
-These rules come from `PROJECT.md`. They're built as three database functions (migration 5), and `tests/db/gating.test.ts` checks every rule with a fictional series.
+These rules come from `PROJECT.md`. They're built as database functions (migrations 5, 7, and 9), and `tests/db/gating.test.ts` checks every rule with a fictional series.
 
 For a reader at position **P**, where P is the chapter they're reading now:
 
 1. A fact, name, or type reveal is visible if its chapter's position is below P and its book is released. The reader's own chapter is excluded because they're partway through it: someone who enters Chapter 5 sees everything up to the end of Chapter 4. **As built, the functions still include `at_chapter` itself** (at or below P). See "Still to build".
 2. An entity is visible if at least one of its facts or names is visible.
-3. An entity is shown by its most recent visible name and labeled with its most recent visible type and sub-type. If no type is visible yet, no type is shown.
+3. An entity is shown by its most recent visible **main** name (a name whose type has `is_main_name` on), or, before any main name is visible, its most recent visible name of any type. Its other visible names, such as nicknames, can be listed as "also known as". It's labeled with its most recent visible type and sub-type. If no type is visible yet, no type is shown.
 4. A relationship fact is visible only if both entities are visible. **As built, this applies to every fact that points at another entity**, not only relationships, so "gains [an item not yet revealed]" stays hidden too.
 5. Derived state (inventory, membership, current stats) is calculated only from visible facts.
 6. A superseded fact is shown normally until the fact that supersedes it becomes visible. After that, show the newer fact and mark the older one as replaced (for example, "believed at the time").
@@ -536,7 +555,8 @@ Each takes the reader's chapter (`at_chapter`) instead of a position number. The
 | Function                                            | Returns                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `reader_facts(at_chapter, side_books_read)`         | Visible facts in story order, grouped facts right after their lead. `text` is the typed text or the filled-in template, using only names the reader has reached. `superseded_by_fact_id` is filled in once the replacing fact is visible (rule 6). `parent_fact_id` is set only when the lead fact is visible |
-| `reader_entities(at_chapter, side_books_read)`      | Visible entities with their newest visible name, type, and sub-type. Any of them can be empty, such as an entity seen in a fact before its name is revealed. Never your internal label or notes                                                                                                               |
+| `reader_entities(at_chapter, side_books_read)`      | Visible entities with their newest visible main name (or, before one is reached, their newest name of any type), type, and sub-type. Any of them can be empty, such as an entity seen in a fact before its name is revealed. Never your internal label or notes                                               |
+| `reader_names(at_chapter, side_books_read)`         | Every name of each visible entity that the reader has reached, oldest first, with its name type and whether it's a main name. For "also known as" lists. Includes the name `reader_entities` shows, so the app leaves that one out                                                                            |
 | `reader_search(at_chapter, query, side_books_read)` | Up to 20 suggestions, matching only names the reader has reached. Shows the current name plus the name that matched, which may be an older alias                                                                                                                                                              |
 
 Merged entities never appear. Derived state like an inventory is worked out by the app from `reader_facts` (gains minus losses), so it can only use visible facts.

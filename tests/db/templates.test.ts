@@ -35,13 +35,16 @@ beforeAll(async () => {
 		insert into public.entities (id, series_id) values
 			('${ENT.hero}', '${id(1)}'), ('${ENT.dex}', '${id(1)}'),
 			('${ENT.sword}', '${id(1)}'), ('${ENT.ally}', '${id(1)}');
-		insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name) values
-			('${ENT.hero}',  '[Hero]',         '${CH.b1c1}', true),
+		insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name, name_type_id)
+		select v.*, t.id from (values
+			('${ENT.hero}'::uuid,  '[Hero]',   '${CH.b1c1}'::uuid, true),
 			('${ENT.dex}',   '[Stat A]',       '${CH.b1c1}', true),
 			('${ENT.ally}',  '[Ally]',         '${CH.b1c1}', true),
 			-- The sword is known by a plain name first; its true name comes later.
 			('${ENT.sword}', '[Plain Sword]',  '${CH.b1c1}', false),
-			('${ENT.sword}', '[Secret Sword]', '${CH.b2c1}', true);
+			('${ENT.sword}', '[Secret Sword]', '${CH.b2c1}', true)
+		) as v (entity_id, name, chapter_id, is_display_name)
+		cross join public.name_types t where t.name = 'Name';
 	`);
 });
 
@@ -374,7 +377,8 @@ describe('grouped facts', () => {
 				)
 			).rows[0].id;
 			await tx.query(
-				"insert into public.entity_names (entity_id, name, revealed_at_chapter_id) values ($1, '[Stranger]', $2)",
+				`insert into public.entity_names (entity_id, name, revealed_at_chapter_id, name_type_id)
+				 values ($1, '[Stranger]', $2, (select id from public.name_types where name = 'Name'))`,
 				[stranger, CH.b2c1]
 			);
 			const lead = await fact(tx, {

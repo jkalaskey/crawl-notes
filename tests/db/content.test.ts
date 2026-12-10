@@ -72,7 +72,8 @@ async function entity(
 		await one(tx, 'insert into public.entities (series_id) values ($1) returning id', [seriesId])
 	).id;
 	await tx.query(
-		'insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name) values ($1, $2, $3, true)',
+		`insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name, name_type_id)
+		 values ($1, $2, $3, true, (select id from public.name_types where name = 'Name'))`,
 		[id, name, chapterId]
 	);
 	if (typeName) {
@@ -149,7 +150,8 @@ describe('entities, names and types', () => {
 				const w = await world(tx);
 				const id = await entity(tx, w.seriesId, '[Character A]', w.a1);
 				await tx.query(
-					"insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name) values ($1, '[Alias A]', $2, true)",
+					`insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name, name_type_id)
+					 values ($1, '[Alias A]', $2, true, (select id from public.name_types where name = 'Name'))`,
 					[id, w.a2]
 				);
 			})
@@ -233,6 +235,19 @@ describe('entities, names and types', () => {
 				await tx.query('delete from public.entity_subtypes where id = $1', [subtype]);
 			})
 		).rejects.toThrow(/entity_type_reveals_subtype_fkey/);
+	});
+
+	it('requires a name type on every name', async () => {
+		await expect(
+			asAdmin(async (tx) => {
+				const w = await world(tx);
+				const id = await entity(tx, w.seriesId, '[Character A]', w.a1);
+				await tx.query(
+					"insert into public.entity_names (entity_id, name, revealed_at_chapter_id) values ($1, '[Alias A]', $2)",
+					[id, w.a1]
+				);
+			})
+		).rejects.toThrow(/name_type_id/);
 	});
 
 	it('refuses blank names and blank internal names', async () => {
@@ -676,6 +691,51 @@ describe('fact_issues', () => {
 			lonely: ['type_change_not_recorded'],
 			mismatched: ['type_reveal_mismatch']
 		});
+	});
+
+	it('flags a New name with no name recorded, or one that doesn’t match', async () => {
+		const issues = await asAdmin(async (tx) => {
+			const w = await world(tx);
+			const a = await entity(tx, w.seriesId, '[Character A]', w.a1);
+			const lonely = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'New name' });
+			const mismatched = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'New name' });
+			const fine = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'New name' });
+			const addName = (factId: string, chapterId: string) =>
+				tx.query(
+					`insert into public.entity_names (entity_id, name, revealed_at_chapter_id, name_type_id, fact_id)
+					 values ($1, '[Nickname A]', $2, (select id from public.name_types where name = 'Nickname'), $3)`,
+					[a, chapterId, factId]
+				);
+			await addName(mismatched.id, w.b1);
+			await addName(fine.id, w.a2);
+			return {
+				lonely: await issuesFor(tx, lonely.id),
+				mismatched: await issuesFor(tx, mismatched.id),
+				fine: await issuesFor(tx, fine.id)
+			};
+		});
+		expect(issues).toEqual({
+			lonely: ['name_not_recorded'],
+			mismatched: ['name_mismatch'],
+			fine: []
+		});
+	});
+
+	it('removes a name with the New name fact that recorded it', async () => {
+		const left = await asAdmin(async (tx) => {
+			const w = await world(tx);
+			const a = await entity(tx, w.seriesId, '[Character A]', w.a1);
+			const f = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'New name' });
+			await tx.query(
+				`insert into public.entity_names (entity_id, name, revealed_at_chapter_id, name_type_id, fact_id)
+				 values ($1, '[Nickname A]', $2, (select id from public.name_types where name = 'Nickname'), $3)`,
+				[a, w.a2, f.id]
+			);
+			await tx.query('delete from public.facts where id = $1', [f.id]);
+			return (await tx.query("select * from public.entity_names where name = '[Nickname A]'")).rows
+				.length;
+		});
+		expect(left).toBe(0);
 	});
 
 	it('flags a fact that replaces a later one', async () => {

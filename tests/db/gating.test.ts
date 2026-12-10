@@ -77,14 +77,17 @@ beforeAll(async () => {
 			('${ENT.nameless}',  '${id(1)}', null, null),
 			('${ENT.duplicate}', '${id(1)}', null, null);
 
-		insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name) values
-			('${ENT.hero}',      '[Hero]',           '${CH.b1c1}', true),
+		insert into public.entity_names (entity_id, name, revealed_at_chapter_id, is_display_name, name_type_id)
+		select v.*, t.id from (values
+			('${ENT.hero}'::uuid, '[Hero]',          '${CH.b1c1}'::uuid, true),
 			('${ENT.hero}',      '[Secret Name]',    '${CH.b2c1}', false),
 			('${ENT.item}',      '[Item X]',         '${CH.b1c2}', true),
 			('${ENT.hidden}',    '[Hidden One]',     '${CH.b3c1}', true),
 			('${ENT.sider}',     '[Side Character]', '${CH.sc1}',  true),
 			('${ENT.nameless}',  '[Late Name]',      '${CH.b2c1}', true),
-			('${ENT.duplicate}', '[Old Duplicate]',  '${CH.b1c1}', true);
+			('${ENT.duplicate}', '[Old Duplicate]',  '${CH.b1c1}', true)
+		) as v (entity_id, name, chapter_id, is_display_name)
+		cross join public.name_types t where t.name = 'Name';
 
 		-- Merged after its name was added (saves after a merge are redirected).
 		update public.entities set merged_into_entity_id = '${ENT.hero}' where id = '${ENT.duplicate}';
@@ -280,6 +283,69 @@ describe('rule 3: newest visible name, type and sub-type', () => {
 	});
 });
 
+describe('rule 3: nicknames', () => {
+	/** Adds a nickname, runs fn, and rolls back. */
+	async function withNickname<T>(
+		entityId: string,
+		chapterId: string,
+		fn: (tx: Transaction) => Promise<T>
+	) {
+		return db.transaction(async (tx) => {
+			await tx.query(
+				`insert into public.entity_names (entity_id, name, revealed_at_chapter_id, name_type_id)
+				 select $1, '[Nickname]', $2, id from public.name_types where name = 'Nickname'`,
+				[entityId, chapterId]
+			);
+			const result = await fn(tx);
+			await tx.rollback();
+			return result;
+		});
+	}
+
+	const shownName = async (tx: Transaction, chapter: string, entityId: string) =>
+		(await entitiesAt(chapter, [], tx)).find((row) => row.entity_id === entityId)?.name;
+
+	it('never replaces the main name, even when it’s newer', async () => {
+		expect(await withNickname(ENT.hero, CH.b1c2, (tx) => shownName(tx, CH.b1c2, ENT.hero))).toBe(
+			'[Hero]'
+		);
+	});
+
+	it('shows a subject first met by its nickname by that nickname, until a main name is reached', async () => {
+		// [Late Name] is revealed in Book 2.
+		const names = await withNickname(ENT.nameless, CH.b1c1, async (tx) => [
+			await shownName(tx, CH.b1c2, ENT.nameless),
+			await shownName(tx, CH.b2c1, ENT.nameless)
+		]);
+		expect(names).toEqual(['[Nickname]', '[Late Name]']);
+	});
+
+	it('lists every name the reader has reached, with its type, and nothing later', async () => {
+		const at = (chapter: string) =>
+			withNickname(ENT.hero, CH.b1c2, async (tx) => {
+				const { rows } = await tx.query<{ name: string; name_type_name: string }>(
+					'select * from public.reader_names($1) where entity_id = $2',
+					[chapter, ENT.hero]
+				);
+				return rows.map((row) => [row.name, row.name_type_name]);
+			});
+		expect(await at(CH.b1c1)).toEqual([['[Hero]', 'Name']]);
+		expect(await at(CH.b2c1)).toEqual([
+			['[Hero]', 'Name'],
+			['[Nickname]', 'Nickname'],
+			['[Secret Name]', 'Name']
+		]);
+	});
+
+	it('lists no names for entities the reader can’t see', async () => {
+		const { rows } = await db.query('select * from public.reader_names($1) where entity_id = $2', [
+			CH.b2c1,
+			ENT.hidden
+		]);
+		expect(rows).toEqual([]);
+	});
+});
+
 describe('rule 4: facts that point at another entity need both visible', () => {
 	it('hides a relationship with an entity the reader hasn’t met', async () => {
 		expect(await factIdsAt(CH.b2c1)).not.toContain(FACT.ally);
@@ -424,7 +490,8 @@ describe('access', () => {
 	const calls = [
 		`select * from public.reader_facts('${CH.b2c1}')`,
 		`select * from public.reader_entities('${CH.b2c1}')`,
-		`select * from public.reader_search('${CH.b2c1}', 'hero')`
+		`select * from public.reader_search('${CH.b2c1}', 'hero')`,
+		`select * from public.reader_names('${CH.b2c1}')`
 	];
 
 	it('is closed to logged-out visitors and signed-in users until the reader phase', async () => {
