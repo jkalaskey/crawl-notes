@@ -18,10 +18,14 @@ export type Chapter = {
 
 export type EntityType = { id: string; name: string };
 
+// A finer kind within one type. Optional: a subject can have none.
+export type EntitySubtype = { id: string; typeId: string; name: string };
+
 export type Entity = {
 	id: string;
 	name: string; // the display name
 	typeId: string; // the newest type
+	subtypeId?: string | null; // the newest sub-type, if any
 	isNew?: boolean; // created during this session
 	firstChapterId?: string; // where its name and first type are revealed
 	internalName?: string; // a label only Justin sees
@@ -65,6 +69,7 @@ export type Fact = {
 	relatedEntityId: string | null;
 	relationshipTypeId: string | null;
 	newTypeId: string | null; // only for the Type change Kind
+	newSubtypeId: string | null; // optional, with newTypeId
 	body: string | null; // null when the Kind's template makes the sentence
 	valueNumber: number | null;
 	valueText: string | null;

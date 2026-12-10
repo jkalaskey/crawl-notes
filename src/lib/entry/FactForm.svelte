@@ -31,6 +31,7 @@
 	let aboutId = $state<string | null>(null);
 	let relationshipTypeId = $state('');
 	let newTypeId = $state('');
+	let newSubtypeId = $state(''); // '' = no sub-type
 	let valueInput = $state('');
 	let tagIds = $state<string[]>([]);
 
@@ -43,6 +44,7 @@
 	const kind = $derived(store.kind(kindId));
 	const about = $derived(store.entity(aboutId));
 	const relationship = $derived(store.relationshipTypes.find((r) => r.id === relationshipTypeId));
+	const newSubtypes = $derived(store.subtypesOf(newTypeId));
 
 	const valueNumber = $derived(
 		kind?.valueType === 'number' && valueInput.trim() !== '' ? Number(valueInput) : null
@@ -76,7 +78,10 @@
 	$effect(() => {
 		if (!kind?.needsRelatedEntity) aboutId = null;
 		if (!kind?.needsRelationshipType) relationshipTypeId = '';
-		if (!kind?.changesEntityType) newTypeId = '';
+		if (!kind?.changesEntityType) {
+			newTypeId = '';
+			newSubtypeId = '';
+		}
 		if (!kind || kind.valueType === 'none') valueInput = '';
 	});
 
@@ -89,6 +94,13 @@
 		if (kind?.needsRelatedEntity && !about) e.about = 'This Kind needs an entity to point at.';
 		if (kind?.needsRelationshipType && !relationshipTypeId) e.relationship = 'Pick a relationship.';
 		if (kind?.changesEntityType && !newTypeId) e.newType = 'Pick the new type.';
+		// Keeping the same type is fine when the sub-type changes.
+		else if (
+			kind?.changesEntityType &&
+			newTypeId === subject?.typeId &&
+			(newSubtypeId || null) === (subject?.subtypeId ?? null)
+		)
+			e.newType = 'That’s already its type. Pick a different type or sub-type.';
 		if (kind?.valueRequired && valueInput.trim() === '') e.value = 'This Kind needs a value.';
 		if (
 			kind?.valueType === 'number' &&
@@ -117,6 +129,7 @@
 			relatedEntityId: aboutId,
 			relationshipTypeId: relationshipTypeId || null,
 			newTypeId: newTypeId || null,
+			newSubtypeId: newSubtypeId || null,
 			body: body.trim() || null,
 			valueNumber,
 			valueText,
@@ -124,7 +137,10 @@
 			parentFactId: leadId
 		});
 		// When a Type change is saved, the entity takes its new type.
-		if (kind!.changesEntityType && subject) subject.typeId = newTypeId;
+		if (kind!.changesEntityType && subject) {
+			subject.typeId = newTypeId;
+			subject.subtypeId = newSubtypeId || null;
+		}
 
 		savedMessage = `Saved: ${body.trim() || preview}`;
 		attempted = false;
@@ -254,19 +270,44 @@
 					{#if kind.changesEntityType}
 						<div class="field" data-field="newType">
 							<label class="label" for="new-type">New type</label>
+							<!-- A new type starts with no sub-type. The current type stays
+							     pickable when it has sub-types, to change just the sub-type. -->
 							<select
 								id="new-type"
 								class="input"
 								bind:value={newTypeId}
+								onchange={() => (newSubtypeId = '')}
 								aria-invalid={!!errors.newType}
+								aria-describedby="new-type-help"
 							>
 								<option value="" disabled>Pick one</option>
 								{#each store.entityTypes as t (t.id)}
-									<option value={t.id} disabled={t.id === subject?.typeId}>{t.name}</option>
+									<option
+										value={t.id}
+										disabled={t.id === subject?.typeId && !store.subtypesOf(t.id).length}
+									>
+										{t.name}
+									</option>
 								{/each}
 							</select>
-							{#if errors.newType}<p class="error">{errors.newType}</p>{/if}
+							<div id="new-type-help">
+								{#if errors.newType}<p class="error">{errors.newType}</p>{/if}
+							</div>
 						</div>
+
+						{#if newSubtypes.length}
+							<div class="field" data-field="newSubtype">
+								<label class="label" for="new-subtype">
+									New sub-type <span class="optional">(optional)</span>
+								</label>
+								<select id="new-subtype" class="input" bind:value={newSubtypeId}>
+									<option value="">None</option>
+									{#each newSubtypes as s (s.id)}
+										<option value={s.id}>{s.name}</option>
+									{/each}
+								</select>
+							</div>
+						{/if}
 					{/if}
 				</div>
 			{/if}

@@ -24,6 +24,7 @@ export class EntryStore {
 	books = mock.books;
 	chapters = mock.chapters;
 	entityTypes = mock.entityTypes;
+	entitySubtypes = mock.entitySubtypes;
 	relationshipTypes = mock.relationshipTypes;
 	entities = $state<Entity[]>([...mock.entities]);
 	kinds = $state<Kind[]>([...mock.kinds]);
@@ -91,6 +92,19 @@ export class EntryStore {
 		return this.entityTypes.find((t) => t.id === id)?.name ?? '';
 	}
 
+	// A type's sub-types. Empty when it has none.
+	subtypesOf(typeId: string | null) {
+		return this.entitySubtypes.filter((s) => s.typeId === typeId);
+	}
+
+	// How an entity's type reads in lists: "Character · [Subtype A]", or just
+	// "Character" when there's no sub-type.
+	typeLabel(entity: { typeId: string; subtypeId?: string | null }) {
+		const subtype = this.entitySubtypes.find((s) => s.id === entity.subtypeId);
+		const type = this.typeName(entity.typeId);
+		return subtype ? `${type} · ${subtype.name}` : type;
+	}
+
 	kind(id: string | null) {
 		return this.kinds.find((k) => k.id === id) ?? null;
 	}
@@ -150,12 +164,14 @@ export class EntryStore {
 	addEntity(
 		name: string,
 		typeId: string,
+		subtypeId: string | null = null,
 		details: { firstChapterId?: string; internalName?: string; notes?: string } = {}
 	): Entity {
 		const entity: Entity = {
 			id: newId('e'),
 			name: name.trim(),
 			typeId,
+			subtypeId,
 			isNew: true,
 			firstChapterId: details.firstChapterId ?? this.chapterId,
 			internalName: details.internalName?.trim() || undefined,

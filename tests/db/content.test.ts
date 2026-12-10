@@ -172,10 +172,67 @@ describe('entities, names and types', () => {
 				const id = await entity(tx, w.seriesId, '[Character A]', w.a1, 'Character');
 				await tx.query(
 					'insert into public.entity_type_reveals (entity_id, entity_type_id, revealed_at_chapter_id) values ($1, $2, $3)',
-					[id, await idOf(tx, 'entity_types', 'Monster'), w.a1]
+					[id, await idOf(tx, 'entity_types', 'Mob'), w.a1]
 				);
 			})
 		).rejects.toThrow(/entity_type_reveals_entity_chapter_key/);
+	});
+
+	it('takes an optional sub-type, which must belong to the revealed type', async () => {
+		const reveal = (
+			tx: Transaction,
+			entityId: string,
+			type: string,
+			subtype: string | null,
+			chapter: string
+		) =>
+			tx.query(
+				`insert into public.entity_type_reveals
+				   (entity_id, entity_type_id, entity_subtype_id, revealed_at_chapter_id)
+				 values ($1, $2, $3, $4)`,
+				[entityId, type, subtype, chapter]
+			);
+		const addSubtype = async (tx: Transaction, typeName: string) =>
+			(
+				await one(
+					tx,
+					"insert into public.entity_subtypes (entity_type_id, name) values ($1, '[Subtype A]') returning id",
+					[await idOf(tx, 'entity_types', typeName)]
+				)
+			).id;
+
+		// Its own type's sub-type, then a later reveal with none: both fine.
+		const saved = await asAdmin(async (tx) => {
+			const w = await world(tx);
+			const id = await entity(tx, w.seriesId, '[Character A]', w.a1);
+			const subtype = await addSubtype(tx, 'Character');
+			await reveal(tx, id, await idOf(tx, 'entity_types', 'Character'), subtype, w.a1);
+			await reveal(tx, id, await idOf(tx, 'entity_types', 'Character'), null, w.a2);
+			return (await tx.query('select * from public.entity_type_reveals where entity_id = $1', [id]))
+				.rows.length;
+		});
+		expect(saved).toBe(2);
+
+		// Another type's sub-type: refused.
+		await expect(
+			asAdmin(async (tx) => {
+				const w = await world(tx);
+				const id = await entity(tx, w.seriesId, '[Item A]', w.a1);
+				const subtype = await addSubtype(tx, 'Character');
+				await reveal(tx, id, await idOf(tx, 'entity_types', 'Item'), subtype, w.a1);
+			})
+		).rejects.toThrow(/entity_type_reveals_subtype_fkey/);
+
+		// A sub-type in use can't be deleted.
+		await expect(
+			asAdmin(async (tx) => {
+				const w = await world(tx);
+				const id = await entity(tx, w.seriesId, '[Character B]', w.a1);
+				const subtype = await addSubtype(tx, 'Character');
+				await reveal(tx, id, await idOf(tx, 'entity_types', 'Character'), subtype, w.a1);
+				await tx.query('delete from public.entity_subtypes where id = $1', [subtype]);
+			})
+		).rejects.toThrow(/entity_type_reveals_subtype_fkey/);
 	});
 
 	it('refuses blank names and blank internal names', async () => {
@@ -350,7 +407,7 @@ describe('deleting', () => {
 					tx,
 					`insert into public.entity_type_reveals (entity_id, entity_type_id, revealed_at_chapter_id, fact_id)
 					 values ($1, $2, $3, $4) returning id`,
-					[a, await idOf(tx, 'entity_types', 'Monster'), w.a2, change.id]
+					[a, await idOf(tx, 'entity_types', 'Mob'), w.a2, change.id]
 				)
 			).id;
 			const tag = (await one(tx, "insert into public.tags (name) values ('[Tag A]') returning id"))
@@ -608,7 +665,7 @@ describe('fact_issues', () => {
 			await tx.query(
 				`insert into public.entity_type_reveals (entity_id, entity_type_id, revealed_at_chapter_id, fact_id)
 				 values ($1, $2, $3, $4)`,
-				[a, await idOf(tx, 'entity_types', 'Monster'), w.b1, mismatched.id]
+				[a, await idOf(tx, 'entity_types', 'Mob'), w.b1, mismatched.id]
 			);
 			return {
 				lonely: await issuesFor(tx, lonely.id),

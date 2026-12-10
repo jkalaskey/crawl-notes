@@ -3,7 +3,7 @@
 // history and access. New terms here are placeholders like "[Type A]".
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { PGlite } from '@electric-sql/pglite';
+import type { PGlite, Transaction } from '@electric-sql/pglite';
 import { asAnon, asUser, createAdmin, createTestDb, createUser } from './harness';
 
 let db: PGlite;
@@ -12,6 +12,7 @@ let otherUserId: string;
 
 const TABLES = [
 	'entity_types',
+	'entity_subtypes',
 	'kinds',
 	'kind_entity_types',
 	'kind_related_entity_types',
@@ -77,6 +78,78 @@ describe('unique names', () => {
 				table
 			).rejects.toThrow(/check constraint/);
 		}
+	});
+});
+
+describe('sub-types', () => {
+	/** Adds a placeholder type and returns its ID. */
+	async function newType(tx: Transaction, name: string) {
+		return (
+			await tx.query<{ id: string }>(
+				'insert into public.entity_types (name) values ($1) returning id',
+				[name]
+			)
+		).rows[0].id;
+	}
+
+	it('refuses a sub-type name used twice in one type, ignoring case and spaces', async () => {
+		await expect(
+			asUser(db, adminId, async (tx) => {
+				const type = await newType(tx, '[Type S]');
+				await tx.query(
+					"insert into public.entity_subtypes (entity_type_id, name) values ($1, '[Subtype A]')",
+					[type]
+				);
+				await tx.query(
+					"insert into public.entity_subtypes (entity_type_id, name) values ($1, ' [subtype   a]')",
+					[type]
+				);
+			})
+		).rejects.toThrow(/entity_subtypes_name_key/);
+	});
+
+	it('allows the same sub-type name in two types', async () => {
+		const count = await asUser(db, adminId, async (tx) => {
+			for (const name of ['[Type T]', '[Type U]']) {
+				await tx.query(
+					"insert into public.entity_subtypes (entity_type_id, name) values ($1, '[Subtype A]')",
+					[await newType(tx, name)]
+				);
+			}
+			const { rows } = await tx.query(
+				"select * from public.entity_subtypes where name = '[Subtype A]'"
+			);
+			return rows.length;
+		});
+		expect(count).toBe(2);
+	});
+
+	it('refuses a blank sub-type name', async () => {
+		await expect(
+			asUser(db, adminId, async (tx) => {
+				await tx.query(
+					"insert into public.entity_subtypes (entity_type_id, name) values ($1, '  ')",
+					[await newType(tx, '[Type V]')]
+				);
+			})
+		).rejects.toThrow(/check constraint/);
+	});
+
+	it('removes a type’s sub-types when an unused type is deleted', async () => {
+		const remaining = await asUser(db, adminId, async (tx) => {
+			const type = await newType(tx, '[Type W]');
+			await tx.query(
+				"insert into public.entity_subtypes (entity_type_id, name) values ($1, '[Subtype B]')",
+				[type]
+			);
+			await tx.query('delete from public.entity_types where id = $1', [type]);
+			const { rows } = await tx.query(
+				'select * from public.entity_subtypes where entity_type_id = $1',
+				[type]
+			);
+			return rows.length;
+		});
+		expect(remaining).toBe(0);
 	});
 });
 
@@ -187,6 +260,7 @@ describe('starting list', () => {
 		const { rows } = await db.query<Record<string, number>>(`
 			select
 				(select count(*)::int from public.entity_types) as entity_types,
+				(select count(*)::int from public.entity_subtypes) as entity_subtypes,
 				(select count(*)::int from public.kinds) as kinds,
 				(select count(*)::int from public.relationship_types) as relationship_types,
 				(select count(*)::int from public.kind_related_entity_types) as about_links,
@@ -194,7 +268,8 @@ describe('starting list', () => {
 				(select count(*)::int from public.tags) as tags
 		`);
 		expect(rows[0]).toEqual({
-			entity_types: 19,
+			entity_types: 21,
+			entity_subtypes: 16,
 			kinds: 16,
 			relationship_types: 7,
 			about_links: 9,

@@ -3,10 +3,21 @@
 //
 // Books, chapters, entities and facts are fictional placeholders (CLAUDE.md,
 // hard rule 2). Entity types, Kinds and relationship types copy the starting
-// taxonomy in PROJECT.md. A few Kinds are narrowed to some subject types
+// taxonomy in PROJECT.md. Sub-types are placeholders, because the real ones
+// are terms from the books. A few Kinds are narrowed to some subject types
 // here (the real starting list has none) so the prototype shows the filter.
 
-import type { Book, Chapter, Entity, EntityType, Fact, Kind, RelationshipType, Tag } from './types';
+import type {
+	Book,
+	Chapter,
+	Entity,
+	EntitySubtype,
+	EntityType,
+	Fact,
+	Kind,
+	RelationshipType,
+	Tag
+} from './types';
 
 export const books: Book[] = [
 	{ id: 'b1', label: 'Book 1', title: 'Test Book One', isReleased: true },
@@ -25,7 +36,9 @@ export const chapters: Chapter[] = books.flatMap((book) => [
 
 const typeNames = [
 	'Character',
-	'Monster',
+	'Mob',
+	'Boss',
+	'Pet',
 	'Place',
 	'Floor',
 	'Party/Group',
@@ -47,7 +60,18 @@ const typeNames = [
 export const entityTypes: EntityType[] = typeNames.map((name) => ({ id: `t-${name}`, name }));
 
 const t = (name: string) => `t-${name}`;
-const living = [t('Character'), t('Monster')];
+const living = [t('Character'), t('Mob'), t('Boss'), t('Pet')];
+
+// Placeholder sub-types for three of the types.
+export const entitySubtypes: EntitySubtype[] = [
+	['Character', '[Subtype A]'],
+	['Character', '[Subtype B]'],
+	['Character', '[Subtype C]'],
+	['Item', '[Subtype D]'],
+	['Item', '[Subtype E]'],
+	['Loot box', '[Tier A]'],
+	['Loot box', '[Tier B]']
+].map(([type, name], i) => ({ id: `s${i + 1}`, typeId: t(type), name }));
 const social = [...living, t('Party/Group'), t('Faction')];
 
 function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind {
@@ -148,11 +172,11 @@ export const relationshipTypes: RelationshipType[] = [
 ];
 
 export const entities: Entity[] = [
-	{ id: 'e1', name: 'Test Character', typeId: t('Character') },
+	{ id: 'e1', name: 'Test Character', typeId: t('Character'), subtypeId: 's1' },
 	{ id: 'e2', name: 'Test Companion', typeId: t('Character') },
-	{ id: 'e3', name: '[Monster A]', typeId: t('Monster') },
+	{ id: 'e3', name: '[Mob A]', typeId: t('Mob') },
 	{ id: 'e4', name: '[Place A]', typeId: t('Place') },
-	{ id: 'e5', name: '[Item A]', typeId: t('Item') },
+	{ id: 'e5', name: '[Item A]', typeId: t('Item'), subtypeId: 's4' },
 	{ id: 'e6', name: '[Item B]', typeId: t('Item') },
 	{ id: 'e7', name: '[Stat A]', typeId: t('Stat') },
 	{ id: 'e8', name: '[Stat B]', typeId: t('Stat') },
@@ -179,6 +203,7 @@ function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequ
 		relatedEntityId: null,
 		relationshipTypeId: null,
 		newTypeId: null,
+		newSubtypeId: null,
 		body: null,
 		valueNumber: null,
 		valueText: null,

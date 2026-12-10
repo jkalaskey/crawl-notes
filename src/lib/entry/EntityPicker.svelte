@@ -1,7 +1,8 @@
 <!--
 	Picks one entity: the Subject, or the About entity.
 	Type a name to find one. If it doesn't exist, pick "+ Create" and then
-	its type, without leaving the form. Close spellings show as
+	its type, without leaving the form. If the type has sub-types, one more
+	list offers them, with "No sub-type" first. Close spellings show as
 	"Did you mean…?" so the same thing isn't created twice.
 -->
 <script lang="ts">
@@ -34,13 +35,18 @@
 	let query = $state('');
 	// Set while choosing a type for a new entity: the name being created.
 	let creating = $state<string | null>(null);
+	// Set once that type is picked, while choosing its sub-type.
+	let creatingTypeId = $state<string | null>(null);
 	let inputEl = $state<HTMLInputElement>();
 
 	const picked = $derived(store.entity(value));
 
 	// Editing the name while picking a type starts over.
 	$effect(() => {
-		if (creating !== null && query.trim() !== creating) creating = null;
+		if (creating !== null && query.trim() !== creating) {
+			creating = null;
+			creatingTypeId = null;
+		}
 	});
 
 	const candidates = $derived(
@@ -51,6 +57,12 @@
 	);
 
 	const options = $derived.by((): Option[] => {
+		if (creating !== null && creatingTypeId !== null) {
+			return [
+				{ id: 'subtype:', label: 'No sub-type' },
+				...store.subtypesOf(creatingTypeId).map((s) => ({ id: `subtype:${s.id}`, label: s.name }))
+			];
+		}
 		if (creating !== null) {
 			const types = store.entityTypes.filter(
 				(t) => allowedTypeIds.length === 0 || allowedTypeIds.includes(t.id)
@@ -78,8 +90,13 @@
 		];
 	});
 
-	function asOption(e: { id: string; name: string; typeId: string }): Option {
-		return { id: e.id, label: e.name, hint: store.typeName(e.typeId) };
+	function asOption(e: {
+		id: string;
+		name: string;
+		typeId: string;
+		subtypeId?: string | null;
+	}): Option {
+		return { id: e.id, label: e.name, hint: store.typeLabel(e) };
 	}
 
 	function onpick(option: Option) {
@@ -88,11 +105,21 @@
 			return true; // keep the list open to pick the type
 		}
 		if (option.id.startsWith('type:') && creating !== null) {
-			value = store.addEntity(creating, option.id.slice(5)).id;
+			const typeId = option.id.slice('type:'.length);
+			if (store.subtypesOf(typeId).length) {
+				creatingTypeId = typeId;
+				return true; // keep the list open to pick the sub-type
+			}
+			value = store.addEntity(creating, typeId).id;
+		} else if (option.id.startsWith('subtype:') && creating !== null && creatingTypeId) {
+			// "No sub-type" has an empty id after the colon.
+			const subtypeId = option.id.slice('subtype:'.length) || null;
+			value = store.addEntity(creating, creatingTypeId, subtypeId).id;
 		} else {
 			value = option.id;
 		}
 		creating = null;
+		creatingTypeId = null;
 		query = '';
 	}
 
@@ -114,13 +141,17 @@
 	{describedby}
 	showInput={!picked}
 	placeholder="Type a name"
-	heading={creating !== null ? `Pick a type for “${creating}”` : undefined}
+	heading={creating === null
+		? undefined
+		: creatingTypeId !== null
+			? `Pick a sub-type for “${creating}”`
+			: `Pick a type for “${creating}”`}
 >
 	{#snippet chips()}
 		{#if picked}
 			<span class="picked">
 				{picked.name}
-				<span class="type">{store.typeName(picked.typeId)}</span>
+				<span class="type">{store.typeLabel(picked)}</span>
 				{#if picked.isNew}<span class="new">New</span>{/if}
 				<button
 					type="button"

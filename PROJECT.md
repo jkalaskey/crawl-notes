@@ -12,7 +12,7 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 
 ### Authoring (now)
 
-- As Justin, I want to log facts about characters, places, spells, items, monsters and more while I read, so I never have to re-read to find where something first happened.
+- As Justin, I want to log facts about characters, places, spells, items, mobs and more while I read, so I never have to re-read to find where something first happened.
 - As Justin, I want **the same full capability on phone and desktop**: entry, editing, cleanup and review. I read on the go.
 - As Justin, I want to add new Kinds, entity types, tags and relationship types as the series introduces new concepts.
 - As Justin, I want to link entries to each other: parties, relationships, membership, ownership and "see related."
@@ -65,6 +65,7 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 Names are unique ignoring case and extra spaces, including runs of spaces in the middle (`private.normalize_name(name)`).
 
 - `entity_types`: name, description.
+- `entity_subtypes`: entity_type_id, name, description. A finer kind within one type (Character → Earthling, Item → Consumable, Loot box → Bronze). Names are unique within a type; two types can each have a sub-type with the same name. Kinds follow the type, not the sub-type.
 - `kinds`: name, description, and:
   - `value_type`: `none` | `number` | `text`. Decides which value field the form shows.
   - `value_required`: true/false.
@@ -81,7 +82,7 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
 
 - `entities`: series_id, `internal_name` (for Justin only, never shown to readers), notes (for Justin only), `merged_into_entity_id` (optional, see Merging).
 - `entity_names`: entity_id, name, `revealed_at_chapter_id`, `is_display_name` (the name Justin sees in the authoring tool; never used for readers). Handles aliases, titles and secret identities. Names don't have to be unique, because two characters can share a name.
-- `entity_type_reveals`: entity_id, entity_type_id, `revealed_at_chapter_id`. An entity's type can change during the story, so it's tracked over time like names. The newest row is the entity's current type.
+- `entity_type_reveals`: entity_id, entity_type_id, `entity_subtype_id` (optional), `revealed_at_chapter_id`. An entity's type and sub-type can change during the story, so they're tracked over time like names. The newest row is the entity's current type and sub-type. An entity has at most one sub-type at a time, and it must belong to the row's type. A sub-type is never required, even for a type that has some, because it may be revealed later than the type.
 - `facts`:
   - `entity_id`: the subject.
   - `kind_id`.
@@ -99,7 +100,7 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
 
 ### Changing an entity's type
 
-Logging a **Type change** fact also adds an `entity_type_reveals` row at the same chapter, in one save. Justin enters it once, so the fact and the type record can't disagree. In the authoring form, the Kinds menu follows the entity's newest type.
+Logging a **Type change** fact also adds an `entity_type_reveals` row at the same chapter, in one save. Justin enters it once, so the fact and the type record can't disagree. A change of sub-type alone (same type, new sub-type) is also a Type change. In the authoring form, the Kinds menu follows the entity's newest type.
 
 ### Merging
 
@@ -129,7 +130,13 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 
 ## Starting taxonomy (seed data, editable later)
 
-**Entity types:** Character, Monster, Place, Floor, Party/Group, Faction, Item, Spell, Skill, Class, Race, Achievement, Title, Loot box, Buff/Debuff, Quest, Stat, Event, Term.
+**Entity types:** Character, Mob (common mobs, not including named bosses), Boss (named bosses), Pet, Place, Floor, Party/Group, Faction, Item, Spell, Skill, Class, Race, Achievement, Title, Loot box, Buff/Debuff, Quest, Stat, Event, Term.
+
+**Sub-types:**
+
+- Character: Earthling (someone on Earth who is not in the dungeon), Earth Crawler, Former Crawler, Dungeon Admin, NPC, Alien, Syndicate.
+- Item: Consumable, Gear.
+- Loot box: Bronze, Silver, Gold, Platinum, Legendary, Celestial, Benefactor Box.
 
 **Kinds** (definitions keep entries consistent over months; refine them during the pilot):
 
@@ -160,7 +167,7 @@ For a reader at position **P**:
 
 1. A fact, name or type reveal is visible if its chapter's position is ≤ P and its book is released.
 2. An entity is visible if at least one of its facts or names is visible.
-3. An entity is shown by its most recent visible name, and labeled with its most recent visible type. If no type is visible yet, no type is shown.
+3. An entity is shown by its most recent visible name, and labeled with its most recent visible type and sub-type. If no type is visible yet, no type is shown.
 4. A relationship fact is visible only if **both** entities are visible.
 5. Derived state (inventory, membership, current stats) is calculated only from visible facts.
 6. A superseded fact is shown normally until the fact that supersedes it becomes visible. After that, show the newer fact, and mark the older one as replaced (for example, "believed at the time").
@@ -173,7 +180,7 @@ Side works count only if the reader has marked that side book as read. Readers c
 Claude builds this form in code with Justin's guidance, starting from the reference mockup. It stays front-end only, with mock data, until Justin approves the UI (Phase 3a). Only then is it connected to Supabase (Phase 3b).
 
 - A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter, saved with Justin's account so phone and desktop agree, and he never sets them again until he moves on. It also shows whether the current book is released.
-- Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type).
+- Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type, then an optional sub-type if the type has any).
 - Which Kinds apply to a type can be changed from the Kind picker ("Edit list"). New Kinds can be added inline with a duplicate check, and apply to the subject's type.
 - Conditional fields: Value and About appear only when the Kind needs them.
 - Sentence templates: when the Kind has a `text_template`, the fact text is optional. The form shows a live preview of the sentence it will make ("Status change: Unconscious", "Stat: Dexterity raises to 10") and still lets Justin type his own text instead.
@@ -183,7 +190,7 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - A "This chapter" list of logged facts with possible-duplicate flags.
 - Phone-first: the save button within thumb reach, typeahead opens as a full-screen sheet on phones, 44px targets.
 - Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required.
-- A New subject screen for adding entities without logging a fact: name (with a warning when the name is already used or close to one), type, the chapter it first appears in (starting on the header's chapter), and a private label and notes. It lists what was added this session, each with a way to log a fact about it.
+- A New subject screen for adding entities without logging a fact: name (with a warning when the name is already used or close to one), type, an optional sub-type (shown only for a type that has them), the chapter it first appears in (starting on the header's chapter), and a private label and notes. It lists what was added this session, each with a way to log a fact about it.
 - Optional later: a quick-entry shorthand bar (`@Carl stat Strength 10`).
 
 Reference mockup (desktop): the design canvas "DCC companion — fact entry tool." It's a starting point, not a spec: it predates the schema (its draft/verified states don't exist, and it has no template preview or grouped facts), and it uses real character names that must not carry into the code. Screenshots of the approved UI go in `/design`.

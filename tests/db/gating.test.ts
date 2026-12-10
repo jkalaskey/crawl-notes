@@ -32,6 +32,7 @@ const ENT = {
 	nameless: id(105),
 	duplicate: id(106)
 };
+const SUBTYPE = id(301);
 const FACT = {
 	heroDesc: id(201),
 	believed: id(202),
@@ -91,10 +92,19 @@ beforeAll(async () => {
 		insert into public.entity_type_reveals (entity_id, entity_type_id, revealed_at_chapter_id)
 		select e, t.id, c from (values
 			('${ENT.hero}'::uuid, 'Character', '${CH.b1c1}'::uuid),
-			('${ENT.hero}',       'Monster',   '${CH.b2c1}'),
+			('${ENT.hero}',       'Mob',   '${CH.b2c1}'),
 			('${ENT.item}',       'Item',      '${CH.b1c2}')
 		) as v (e, type_name, c)
 		join public.entity_types t on t.name = v.type_name;
+
+		-- The hero's sub-type is revealed a chapter after the type, and the
+		-- type change in Book 2 comes without one.
+		insert into public.entity_subtypes (id, entity_type_id, name)
+		select '${SUBTYPE}', id, '[Subtype A]' from public.entity_types where name = 'Character';
+		insert into public.entity_type_reveals
+		  (entity_id, entity_type_id, entity_subtype_id, revealed_at_chapter_id)
+		select '${ENT.hero}', entity_type_id, id, '${CH.b1c2}'
+		from public.entity_subtypes where id = '${SUBTYPE}';
 	`);
 
 	// Facts in the order they'd be logged, so each chapter's order is set.
@@ -153,6 +163,7 @@ type EntityRow = {
 	entity_id: string;
 	name: string | null;
 	entity_type_name: string | null;
+	entity_subtype_name: string | null;
 };
 
 async function entitiesAt(
@@ -227,20 +238,31 @@ describe('rule 2: entities appear once a name or fact is reached', () => {
 	});
 });
 
-describe('rule 3: newest visible name and type', () => {
-	it('shows the name and type the reader has reached', async () => {
+describe('rule 3: newest visible name, type and sub-type', () => {
+	it('shows the name, type and sub-type the reader has reached', async () => {
 		const at = async (chapter: string) =>
-			(await entitiesAt(chapter)).map((row) => [row.entity_id, row.name, row.entity_type_name]);
+			(await entitiesAt(chapter)).map((row) => [
+				row.entity_id,
+				row.name,
+				row.entity_type_name,
+				row.entity_subtype_name
+			]);
+		expect(await at(CH.b1c1)).toEqual([
+			// The sub-type isn't revealed until the next chapter.
+			[ENT.hero, '[Hero]', 'Character', null],
+			[ENT.nameless, null, null, null]
+		]);
 		expect(await at(CH.b1c2)).toEqual([
-			[ENT.hero, '[Hero]', 'Character'],
-			[ENT.item, '[Item X]', 'Item'],
+			[ENT.hero, '[Hero]', 'Character', '[Subtype A]'],
+			[ENT.item, '[Item X]', 'Item', null],
 			// Seen in a fact before its name or any type is revealed.
-			[ENT.nameless, null, null]
+			[ENT.nameless, null, null, null]
 		]);
 		expect(await at(CH.b2c1)).toEqual([
-			[ENT.hero, '[Secret Name]', 'Monster'],
-			[ENT.item, '[Item X]', 'Item'],
-			[ENT.nameless, '[Late Name]', null]
+			// A newer type reveal without a sub-type replaces the old sub-type too.
+			[ENT.hero, '[Secret Name]', 'Mob', null],
+			[ENT.item, '[Item X]', 'Item', null],
+			[ENT.nameless, '[Late Name]', null, null]
 		]);
 	});
 
@@ -248,6 +270,8 @@ describe('rule 3: newest visible name and type', () => {
 		const { rows } = await db.query('select * from public.reader_entities($1)', [CH.b2c1]);
 		expect(Object.keys(rows[0]).sort()).toEqual([
 			'entity_id',
+			'entity_subtype_id',
+			'entity_subtype_name',
 			'entity_type_id',
 			'entity_type_name',
 			'name'

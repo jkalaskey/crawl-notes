@@ -1,7 +1,8 @@
 <!--
 	New subject (Phase 3a prototype): add an entity without logging a fact.
-	Its name and type are revealed in the chosen chapter, which starts on the
-	header's chapter. Names don't have to be unique, so a name that's already
+	Its name, type and optional sub-type are revealed in the chosen chapter,
+	which starts on the header's chapter. Sub-types show only for a type that
+	has them. Names don't have to be unique, so a name that's already
 	used gets a warning, not a block.
 -->
 <script lang="ts">
@@ -14,6 +15,7 @@
 
 	let name = $state('');
 	let typeId = $state('');
+	let subtypeId = $state(''); // '' = no sub-type
 	let chapterId = $state(store.chapterId);
 	let internalName = $state('');
 	let notes = $state('');
@@ -30,6 +32,7 @@
 		name.trim() ? store.entities.filter((e) => normalizeName(e.name) === normalizeName(name)) : []
 	);
 	const close = $derived(name.trim() ? nearMatches(name, store.entities).slice(0, 3) : []);
+	const subtypes = $derived(store.subtypesOf(typeId));
 	const recent = $derived(store.entities.filter((e) => e.isNew).toReversed());
 
 	const errors = $derived({
@@ -43,9 +46,14 @@
 		if (!name.trim()) return nameInput.focus();
 		if (!typeId) return document.querySelector<HTMLElement>('[name="type"]')?.focus();
 
-		added = store.addEntity(name, typeId, { firstChapterId: chapterId, internalName, notes });
+		added = store.addEntity(name, typeId, subtypeId || null, {
+			firstChapterId: chapterId,
+			internalName,
+			notes
+		});
 		name = '';
 		typeId = '';
+		subtypeId = '';
 		internalName = '';
 		notes = '';
 		attempted = false;
@@ -91,12 +99,12 @@
 					{:else if sameName.length}
 						<p class="warn">
 							Already used by
-							{sameName.map((e) => `${e.name} (${store.typeName(e.typeId)})`).join(', ')}. Add a
-							private label to tell them apart.
+							{sameName.map((e) => `${e.name} (${store.typeLabel(e)})`).join(', ')}. Add a private
+							label to tell them apart.
 						</p>
 					{:else if close.length}
 						<p class="warn">
-							Close to {close.map((e) => `${e.name} (${store.typeName(e.typeId)})`).join(', ')}.
+							Close to {close.map((e) => `${e.name} (${store.typeLabel(e)})`).join(', ')}.
 						</p>
 					{/if}
 				</div>
@@ -107,13 +115,38 @@
 				<div class="chips">
 					{#each store.entityTypes as t (t.id)}
 						<label class="type">
-							<input type="radio" name="type" value={t.id} bind:group={typeId} />
+							<!-- A different type starts with no sub-type. -->
+							<input
+								type="radio"
+								name="type"
+								value={t.id}
+								bind:group={typeId}
+								onchange={() => (subtypeId = '')}
+							/>
 							<span>{t.name}</span>
 						</label>
 					{/each}
 				</div>
 				{#if errors.type}<p class="error">{errors.type}</p>{/if}
 			</fieldset>
+
+			{#if subtypes.length}
+				<fieldset class="types">
+					<legend class="label">Sub-type <span class="optional">(optional)</span></legend>
+					<div class="chips">
+						<label class="type">
+							<input type="radio" name="subtype" value="" bind:group={subtypeId} />
+							<span>None</span>
+						</label>
+						{#each subtypes as s (s.id)}
+							<label class="type">
+								<input type="radio" name="subtype" value={s.id} bind:group={subtypeId} />
+								<span>{s.name}</span>
+							</label>
+						{/each}
+					</div>
+				</fieldset>
+			{/if}
 
 			<div class="field">
 				<label class="label" for="first-chapter">First appears in</label>
@@ -159,7 +192,7 @@
 					<li>
 						<div>
 							<span class="entity-name">{e.name}</span>
-							<span class="chip">{store.typeName(e.typeId)}</span>
+							<span class="chip">{store.typeLabel(e)}</span>
 							{#if e.internalName}<span class="private">{e.internalName}</span>{/if}
 							{#if e.firstChapterId}
 								<p class="hint">{store.chapterName(e.firstChapterId)}</p>
