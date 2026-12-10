@@ -172,7 +172,7 @@ Side works count only if the reader has marked that side book as read. Readers c
 
 Claude builds this form in code with Justin's guidance, starting from the reference mockup. It stays front-end only, with mock data, until Justin approves the UI (Phase 3a). Only then is it connected to Supabase (Phase 3b).
 
-- A sticky session header with the current book and chapter, set once and inherited by every fact.
+- A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter across sessions, so Justin never sets them again until he moves on.
 - Facts come first: the fact text (one sentence or more), then a Subject typeahead. Creating a new entity happens inline (type a name, press Enter, pick a type).
 - Kinds are filtered by the subject's entity type, and new Kinds can be added inline with a duplicate check.
 - Conditional fields: Value and About appear only when the Kind needs them.
@@ -183,9 +183,8 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - Phone-first: the save button within thumb reach, typeahead opens as a full-screen sheet on phones, 44px targets.
 - Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required.
 - Optional later: a quick-entry shorthand bar (`@Carl stat Strength 10`).
-- No per-fact confidence or draft state (decided 2026-12-09). Drafting happens at the book level: a book's facts stay private until the book is released.
 
-Reference mockup (desktop): the design canvas "DCC companion — fact entry tool." It's a starting point, not a spec: it predates the schema (it has a Confidence picker and draft/verified states, both dropped, and no template preview or grouped facts), and it uses real character names that must not carry into the code. Screenshots of the approved UI go in `/design`.
+Reference mockup (desktop): the design canvas "DCC companion — fact entry tool." It's a starting point, not a spec: it predates the schema (its draft/verified states don't exist, and it has no template preview or grouped facts), and it uses real character names that must not carry into the code. Screenshots of the approved UI go in `/design`.
 
 ## Phase plan
 
