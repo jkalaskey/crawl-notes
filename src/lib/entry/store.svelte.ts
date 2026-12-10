@@ -24,7 +24,7 @@ export class EntryStore {
 	books = mock.books;
 	chapters = mock.chapters;
 	entityTypes = mock.entityTypes;
-	entitySubtypes = mock.entitySubtypes;
+	entitySubtypes = $state([...mock.entitySubtypes]);
 	relationshipTypes = mock.relationshipTypes;
 	entities = $state<Entity[]>([...mock.entities]);
 	kinds = $state<Kind[]>([...mock.kinds]);
@@ -95,6 +95,13 @@ export class EntryStore {
 	// A type's sub-types. Empty when it has none.
 	subtypesOf(typeId: string | null) {
 		return this.entitySubtypes.filter((s) => s.typeId === typeId);
+	}
+
+	// Adds a sub-type to a type (the New subject screen's "+ New sub-type").
+	addSubtype(typeId: string, name: string) {
+		const subtype = { id: newId('s'), typeId, name: name.trim() };
+		this.entitySubtypes.push(subtype);
+		return subtype;
 	}
 
 	// How an entity's type reads in lists: "Character · [Subtype A]", or just

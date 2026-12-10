@@ -2,7 +2,8 @@
 	New subject (Phase 3a prototype): add an entity without logging a fact.
 	Its name, type and optional sub-type are revealed in the chosen chapter,
 	which starts on the header's chapter. Sub-types show only for a type that
-	has them. Names don't have to be unique, so a name that's already
+	has them. "+ New sub-type" adds one to the picked type, with the same
+	duplicate checks as new Kinds. Names don't have to be unique, so a name that's already
 	used gets a warning, not a block.
 -->
 <script lang="ts">
@@ -16,6 +17,9 @@
 	let name = $state('');
 	let typeId = $state('');
 	let subtypeId = $state(''); // '' = no sub-type
+	let addingSubtype = $state(false);
+	let newSubtypeName = $state('');
+	let newSubtypeInput = $state<HTMLInputElement>();
 	let chapterId = $state(store.chapterId);
 	let internalName = $state('');
 	let notes = $state('');
@@ -33,6 +37,37 @@
 	);
 	const close = $derived(name.trim() ? nearMatches(name, store.entities).slice(0, 3) : []);
 	const subtypes = $derived(store.subtypesOf(typeId));
+
+	// Duplicate checks for a new sub-type, within the picked type only.
+	const subtypeExists = $derived(
+		subtypes.find((s) => normalizeName(s.name) === normalizeName(newSubtypeName)) ?? null
+	);
+	const subtypeNear = $derived(
+		newSubtypeName.trim() ? nearMatches(newSubtypeName, subtypes).slice(0, 3) : []
+	);
+
+	function openAddSubtype() {
+		addingSubtype = true;
+		// Wait for the field to appear, then focus it.
+		queueMicrotask(() => newSubtypeInput?.focus());
+	}
+
+	function closeAddSubtype() {
+		addingSubtype = false;
+		newSubtypeName = '';
+	}
+
+	function addSubtype() {
+		if (!newSubtypeName.trim() || subtypeExists) return;
+		subtypeId = store.addSubtype(typeId, newSubtypeName).id;
+		closeAddSubtype();
+	}
+
+	// Picking another type starts over: no sub-type, no half-typed new one.
+	function onTypeChange() {
+		subtypeId = '';
+		closeAddSubtype();
+	}
 	const recent = $derived(store.entities.filter((e) => e.isNew).toReversed());
 
 	const errors = $derived({
@@ -121,7 +156,7 @@
 								name="type"
 								value={t.id}
 								bind:group={typeId}
-								onchange={() => (subtypeId = '')}
+								onchange={onTypeChange}
 							/>
 							<span>{t.name}</span>
 						</label>
@@ -130,21 +165,100 @@
 				{#if errors.type}<p class="error">{errors.type}</p>{/if}
 			</fieldset>
 
-			{#if subtypes.length}
+			{#if typeId}
 				<fieldset class="types">
 					<legend class="label">Sub-type <span class="optional">(optional)</span></legend>
 					<div class="chips">
-						<label class="type">
-							<input type="radio" name="subtype" value="" bind:group={subtypeId} />
-							<span>None</span>
-						</label>
+						{#if subtypes.length}
+							<label class="type">
+								<input type="radio" name="subtype" value="" bind:group={subtypeId} />
+								<span>None</span>
+							</label>
+						{/if}
 						{#each subtypes as s (s.id)}
 							<label class="type">
 								<input type="radio" name="subtype" value={s.id} bind:group={subtypeId} />
 								<span>{s.name}</span>
 							</label>
 						{/each}
+						{#if !addingSubtype}
+							<button type="button" class="add-chip" onclick={openAddSubtype}>
+								+ New sub-type
+							</button>
+						{/if}
 					</div>
+
+					{#if addingSubtype}
+						<!-- Enter in this field adds the sub-type instead of the subject. -->
+						<div class="add-panel" role="group" aria-label="Add a sub-type">
+							<div class="field">
+								<label class="label" for="new-subtype">
+									New sub-type for {store.typeName(typeId)}
+								</label>
+								<input
+									id="new-subtype"
+									class="input"
+									bind:this={newSubtypeInput}
+									bind:value={newSubtypeName}
+									aria-invalid={!!subtypeExists}
+									aria-describedby="new-subtype-check"
+									autocomplete="off"
+									onkeydown={(e) => {
+										if (e.key === 'Enter') {
+											e.preventDefault();
+											addSubtype();
+										}
+										if (e.key === 'Escape') closeAddSubtype();
+									}}
+								/>
+								<div id="new-subtype-check" aria-live="polite">
+									{#if subtypeExists}
+										<p class="error">
+											“{subtypeExists.name}” already exists.
+											<button
+												type="button"
+												class="link"
+												onclick={() => {
+													subtypeId = subtypeExists.id;
+													closeAddSubtype();
+												}}
+											>
+												Use it
+											</button>
+										</p>
+									{:else if subtypeNear.length}
+										<p class="warn">
+											Close to:
+											{#each subtypeNear as s, i (s.id)}
+												{#if i > 0},
+												{/if}<button
+													type="button"
+													class="link"
+													onclick={() => {
+														subtypeId = s.id;
+														closeAddSubtype();
+													}}
+												>
+													{s.name}
+												</button>
+											{/each}
+										</p>
+									{/if}
+								</div>
+							</div>
+							<div class="actions">
+								<button type="button" class="button" onclick={closeAddSubtype}>Cancel</button>
+								<button
+									type="button"
+									class="button primary"
+									disabled={!newSubtypeName.trim() || !!subtypeExists}
+									onclick={addSubtype}
+								>
+									Add sub-type
+								</button>
+							</div>
+						</div>
+					{/if}
 				</fieldset>
 			{/if}
 
@@ -315,6 +429,50 @@
 	.type input:focus-visible + span {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
+	}
+
+	/* "+ New sub-type": shaped like the chips, with a dashed edge. */
+	.add-chip {
+		min-height: var(--touch);
+		padding: 0 14px;
+		border: 1px dashed var(--line-strong);
+		border-radius: 999px;
+		background: none;
+		color: var(--accent-ink);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.add-chip:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.add-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin-top: 4px;
+		padding: 16px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--subtle);
+	}
+
+	.link {
+		border: none;
+		background: none;
+		padding: 0;
+		color: var(--accent-ink);
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	.actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
 	}
 
 	.types.invalid .type span {

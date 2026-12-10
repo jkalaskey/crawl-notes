@@ -136,7 +136,7 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 
 - Character: Earthling (someone on Earth who is not in the dungeon), Earth Crawler, Former Crawler, Dungeon Admin, NPC, Alien, Syndicate.
 - Item: Consumable, Gear.
-- Loot box: Bronze, Silver, Gold, Platinum, Legendary, Celestial, Benefactor Box.
+- Loot box: Bronze, Silver, Gold, Platinum, Legendary, Celestial, Benefactor.
 
 **Kinds** (definitions keep entries consistent over months; refine them during the pilot):
 

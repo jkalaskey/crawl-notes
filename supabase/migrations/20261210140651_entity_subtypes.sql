@@ -91,7 +91,7 @@ from (values
   ('Loot box', 'Platinum', null),
   ('Loot box', 'Legendary', null),
   ('Loot box', 'Celestial', null),
-  ('Loot box', 'Benefactor Box', null)
+  ('Loot box', 'Benefactor', null)
 ) as v (type_name, name, description)
 join public.entity_types t on t.name = v.type_name;
 
