@@ -21,7 +21,8 @@
 
 	function relate(fact: Fact) {
 		leadId = fact.id;
-		document.querySelector<HTMLElement>('[data-field="kind"] button')?.focus();
+		// A related fact is often about someone else, so start at the subject.
+		document.querySelector<HTMLElement>('[data-field="subject"] :is(input, button)')?.focus();
 	}
 </script>
 

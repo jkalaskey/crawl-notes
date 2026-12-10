@@ -48,6 +48,7 @@ export const entityTypes: EntityType[] = typeNames.map((name) => ({ id: `t-${nam
 
 const t = (name: string) => `t-${name}`;
 const living = [t('Character'), t('Monster')];
+const social = [...living, t('Party/Group'), t('Faction')];
 
 function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind {
 	return {
@@ -115,11 +116,13 @@ export const kinds: Kind[] = [
 	kind('Relationship starts', 'A relationship or membership begins', {
 		needsRelatedEntity: true,
 		needsRelationshipType: true,
+		subjectTypeIds: social,
 		textTemplate: 'Relationship starts: {relationship} {about}'
 	}),
 	kind('Relationship ends', 'A relationship or membership ends', {
 		needsRelatedEntity: true,
 		needsRelationshipType: true,
+		subjectTypeIds: social,
 		textTemplate: 'Relationship ends: {relationship} {about}'
 	}),
 	kind('Achievement earned', 'Earns an achievement or title', {

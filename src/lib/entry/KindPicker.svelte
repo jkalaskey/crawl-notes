@@ -1,7 +1,7 @@
 <!--
 	Picks the fact's Kind. Only Kinds that apply to the subject's type are
-	shown, with a switch to show the rest. "+ Add Kind" adds a new one
-	without leaving the form, and warns about names close to existing Kinds.
+	shown. "Edit list" changes which Kinds apply to that type. "+ Add Kind"
+	adds a new one for that type, and warns about names close to existing Kinds.
 -->
 <script lang="ts">
 	import { nearMatches, normalizeName } from './similar';
@@ -11,25 +11,27 @@
 	type Props = {
 		store: EntryStore;
 		value: string | null;
-		subjectTypeId: string | null;
+		subjectTypeId: string;
 		invalid?: boolean;
 	};
 
 	let { store, value = $bindable(), subjectTypeId, invalid = false }: Props = $props();
 
-	let showAll = $state(false);
+	let editing = $state(false);
 	let adding = $state(false);
 	let newName = $state('');
 	let newValueType = $state<ValueType>('none');
 	let newNeedsAbout = $state(false);
 	let nameInput = $state<HTMLInputElement>();
 
-	const fits = (k: { subjectTypeIds: string[] }) =>
-		!subjectTypeId || k.subjectTypeIds.length === 0 || k.subjectTypeIds.includes(subjectTypeId);
+	const typeName = $derived(store.typeName(subjectTypeId));
+	const shown = $derived(store.kinds.filter((k) => store.kindFits(k, subjectTypeId)));
 
-	const hiddenCount = $derived(store.kinds.filter((k) => !fits(k)).length);
-	// Always show the picked Kind, even if it doesn't fit the new subject.
-	const shown = $derived(store.kinds.filter((k) => showAll || fits(k) || k.id === value));
+	// A Kind that doesn't apply to a new subject's type is unpicked.
+	$effect(() => {
+		const picked = store.kind(value);
+		if (picked && !store.kindFits(picked, subjectTypeId)) value = null;
+	});
 
 	const exists = $derived(
 		store.kinds.find((k) => normalizeName(k.name) === normalizeName(newName)) ?? null
@@ -43,7 +45,7 @@
 
 	function add() {
 		if (!newName.trim() || exists) return;
-		value = store.addKind(newName, newValueType, newNeedsAbout).id;
+		value = store.addKind(newName, newValueType, newNeedsAbout, subjectTypeId).id;
 		cancel();
 	}
 
@@ -58,30 +60,43 @@
 <fieldset class="kinds" class:invalid aria-describedby="kind-error">
 	<div class="legend-row">
 		<legend class="label">Kind</legend>
-		{#if subjectTypeId && hiddenCount > 0}
-			<button type="button" class="button quiet small" onclick={() => (showAll = !showAll)}>
-				{showAll ? `Only ${store.typeName(subjectTypeId)} Kinds` : `Show all (${hiddenCount} more)`}
-			</button>
-		{/if}
+		<button type="button" class="button quiet small" onclick={() => (editing = !editing)}>
+			{editing ? 'Done' : 'Edit list'}
+		</button>
 	</div>
 
-	<div class="chips">
-		{#each shown as kind (kind.id)}
-			<button
-				type="button"
-				class="kind"
-				class:muted={!fits(kind)}
-				aria-pressed={kind.id === value}
-				title={kind.description}
-				onclick={() => (value = kind.id === value ? null : kind.id)}
-			>
-				{kind.name}
-			</button>
-		{/each}
-		{#if !adding}
-			<button type="button" class="kind add" onclick={openAdd}>+ Add Kind</button>
-		{/if}
-	</div>
+	{#if editing}
+		<p class="editing-title">Kinds for {typeName}</p>
+		<div class="chips">
+			{#each store.kinds as kind (kind.id)}
+				<label class="kind toggle">
+					<input
+						type="checkbox"
+						checked={store.kindFits(kind, subjectTypeId)}
+						onchange={(e) => store.setKindForType(kind.id, subjectTypeId, e.currentTarget.checked)}
+					/>
+					{kind.name}
+				</label>
+			{/each}
+		</div>
+	{:else}
+		<div class="chips">
+			{#each shown as kind (kind.id)}
+				<button
+					type="button"
+					class="kind"
+					aria-pressed={kind.id === value}
+					title={kind.description}
+					onclick={() => (value = kind.id === value ? null : kind.id)}
+				>
+					{kind.name}
+				</button>
+			{/each}
+			{#if !adding}
+				<button type="button" class="kind add" onclick={openAdd}>+ Add Kind</button>
+			{/if}
+		</div>
+	{/if}
 </fieldset>
 
 {#if adding}
@@ -220,9 +235,28 @@
 		color: #fff;
 	}
 
-	.kind.muted:not([aria-pressed='true']) {
-		border-style: dashed;
+	.editing-title {
+		margin: 0;
+		font-size: var(--text-sm);
 		color: var(--ink-soft);
+	}
+
+	.kind.toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		box-sizing: border-box;
+	}
+
+	.kind.toggle:has(input:checked) {
+		border-color: var(--ink);
+	}
+
+	.kind.toggle input {
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		accent-color: var(--ink);
 	}
 
 	.kind.add {

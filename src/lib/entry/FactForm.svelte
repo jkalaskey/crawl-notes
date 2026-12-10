@@ -1,7 +1,7 @@
 <!--
-	The fact entry form. Order: the Kind first (it decides which subjects
-	fit and whether the text can be left to a template), then the subject,
-	then the fact text. Fields the Kind doesn't use stay hidden.
+	The fact entry form. Pick the subject first: its type decides which
+	Kinds are offered. Once a Kind is picked, the fields it uses appear,
+	then the fact text and tags. Fields the Kind doesn't use stay hidden.
 
 	Saving keeps the subject (the next fact is often about the same one)
 	and clears everything else. Ctrl+Enter (Cmd+Enter on a Mac) saves.
@@ -38,7 +38,6 @@
 	let attempted = $state(false);
 	const errors = $derived(attempted ? validate() : {});
 	let savedMessage = $state('');
-	let textarea: HTMLTextAreaElement;
 
 	const subject = $derived(store.entity(subjectId));
 	const kind = $derived(store.kind(kindId));
@@ -158,16 +157,6 @@
 		</div>
 	{/if}
 
-	<div data-field="kind" class="field">
-		<KindPicker
-			{store}
-			bind:value={kindId}
-			subjectTypeId={subject?.typeId ?? null}
-			invalid={!!errors.kind}
-		/>
-		{#if errors.kind}<p class="error" id="kind-error">{errors.kind}</p>{/if}
-	</div>
-
 	<div class="pair">
 		<div data-field="subject">
 			<EntityPicker
@@ -175,7 +164,6 @@
 				id="subject"
 				label="Subject"
 				bind:value={subjectId}
-				allowedTypeIds={kind?.subjectTypeIds ?? []}
 				excludeId={aboutId}
 				invalid={!!errors.subject}
 				describedby="subject-error"
@@ -184,123 +172,136 @@
 		</div>
 	</div>
 
-	{#if kind && (kind.needsRelatedEntity || kind.valueType !== 'none' || kind.changesEntityType)}
-		<div class="details">
-			{#if kind.needsRelationshipType}
-				<div class="field" data-field="relationship">
-					<label class="label" for="relationship">Relationship</label>
-					<select
-						id="relationship"
-						class="input"
-						bind:value={relationshipTypeId}
-						aria-invalid={!!errors.relationship}
-					>
-						<option value="" disabled>Pick one</option>
-						{#each store.relationshipTypes as r (r.id)}
-							<option value={r.id}>{r.name}</option>
-						{/each}
-					</select>
-					{#if errors.relationship}<p class="error">{errors.relationship}</p>{/if}
-				</div>
-			{/if}
-
-			{#if kind.needsRelatedEntity}
-				<div data-field="about">
-					<EntityPicker
-						{store}
-						id="about"
-						label={kind.needsRelationshipType ? 'With' : 'About'}
-						bind:value={aboutId}
-						allowedTypeIds={kind.aboutTypeIds}
-						excludeId={subjectId}
-						invalid={!!errors.about}
-						describedby="about-error"
-					/>
-					{#if errors.about}<p class="error" id="about-error">{errors.about}</p>{/if}
-				</div>
-			{/if}
-
-			{#if kind.valueType !== 'none'}
-				<div class="field value" data-field="value">
-					<label class="label" for="value">
-						Value
-						{#if !kind.valueRequired}<span class="optional">(optional)</span>{/if}
-					</label>
-					<input
-						id="value"
-						class="input"
-						class:number={kind.valueType === 'number'}
-						type="text"
-						inputmode={kind.valueType === 'number' ? 'decimal' : 'text'}
-						bind:value={valueInput}
-						aria-invalid={!!errors.value}
-						aria-describedby="value-help"
-						autocomplete="off"
-					/>
-					<div id="value-help">
-						{#if errors.value}
-							<p class="error">{errors.value}</p>
-						{:else if previous}
-							<p class="hint">
-								Last logged: <strong>{previous.value}</strong> in {store.chapterName(
-									previous.chapterId
-								)}
-							</p>
-						{/if}
-					</div>
-				</div>
-			{/if}
-
-			{#if kind.changesEntityType}
-				<div class="field" data-field="newType">
-					<label class="label" for="new-type">New type</label>
-					<select
-						id="new-type"
-						class="input"
-						bind:value={newTypeId}
-						aria-invalid={!!errors.newType}
-					>
-						<option value="" disabled>Pick one</option>
-						{#each store.entityTypes as t (t.id)}
-							<option value={t.id} disabled={t.id === subject?.typeId}>{t.name}</option>
-						{/each}
-					</select>
-					{#if errors.newType}<p class="error">{errors.newType}</p>{/if}
-				</div>
-			{/if}
+	{#if subject}
+		<div data-field="kind" class="field">
+			<KindPicker
+				{store}
+				bind:value={kindId}
+				subjectTypeId={subject.typeId}
+				invalid={!!errors.kind}
+			/>
+			{#if errors.kind}<p class="error" id="kind-error">{errors.kind}</p>{/if}
 		</div>
+
+		{#if kind}
+			{#if kind && (kind.needsRelatedEntity || kind.valueType !== 'none' || kind.changesEntityType)}
+				<div class="details">
+					{#if kind.needsRelationshipType}
+						<div class="field" data-field="relationship">
+							<label class="label" for="relationship">Relationship</label>
+							<select
+								id="relationship"
+								class="input"
+								bind:value={relationshipTypeId}
+								aria-invalid={!!errors.relationship}
+							>
+								<option value="" disabled>Pick one</option>
+								{#each store.relationshipTypes as r (r.id)}
+									<option value={r.id}>{r.name}</option>
+								{/each}
+							</select>
+							{#if errors.relationship}<p class="error">{errors.relationship}</p>{/if}
+						</div>
+					{/if}
+
+					{#if kind.needsRelatedEntity}
+						<div data-field="about">
+							<EntityPicker
+								{store}
+								id="about"
+								label={kind.needsRelationshipType ? 'With' : 'About'}
+								bind:value={aboutId}
+								allowedTypeIds={kind.aboutTypeIds}
+								excludeId={subjectId}
+								invalid={!!errors.about}
+								describedby="about-error"
+							/>
+							{#if errors.about}<p class="error" id="about-error">{errors.about}</p>{/if}
+						</div>
+					{/if}
+
+					{#if kind.valueType !== 'none'}
+						<div class="field value" data-field="value">
+							<label class="label" for="value">
+								Value
+								{#if !kind.valueRequired}<span class="optional">(optional)</span>{/if}
+							</label>
+							<input
+								id="value"
+								class="input"
+								class:number={kind.valueType === 'number'}
+								type="text"
+								inputmode={kind.valueType === 'number' ? 'decimal' : 'text'}
+								bind:value={valueInput}
+								aria-invalid={!!errors.value}
+								aria-describedby="value-help"
+								autocomplete="off"
+							/>
+							<div id="value-help">
+								{#if errors.value}
+									<p class="error">{errors.value}</p>
+								{:else if previous}
+									<p class="hint">
+										Last logged: <strong>{previous.value}</strong> in {store.chapterName(
+											previous.chapterId
+										)}
+									</p>
+								{/if}
+							</div>
+						</div>
+					{/if}
+
+					{#if kind.changesEntityType}
+						<div class="field" data-field="newType">
+							<label class="label" for="new-type">New type</label>
+							<select
+								id="new-type"
+								class="input"
+								bind:value={newTypeId}
+								aria-invalid={!!errors.newType}
+							>
+								<option value="" disabled>Pick one</option>
+								{#each store.entityTypes as t (t.id)}
+									<option value={t.id} disabled={t.id === subject?.typeId}>{t.name}</option>
+								{/each}
+							</select>
+							{#if errors.newType}<p class="error">{errors.newType}</p>{/if}
+						</div>
+					{/if}
+				</div>
+			{/if}
+
+			<div class="field" data-field="body">
+				<label class="label" for="body">
+					Fact
+					{#if kind?.textTemplate}<span class="optional">(optional)</span>{/if}
+				</label>
+				<textarea
+					id="body"
+					class="input body"
+					rows="2"
+					bind:value={body}
+					aria-invalid={!!errors.body}
+					aria-describedby="body-help"
+					placeholder={preview ?? ''}></textarea>
+				<div id="body-help">
+					{#if errors.body}<p class="error">{errors.body}</p>{/if}
+					{#if preview}
+						<p class="preview" class:overridden={!!body.trim()}>
+							<span class="preview-label">
+								{body.trim() ? 'Your text replaces' : 'Leave blank to use'}
+							</span>
+							{preview}
+						</p>
+					{/if}
+				</div>
+			</div>
+
+			<div class="pair">
+				<TagInput {store} bind:value={tagIds} />
+			</div>
+		{/if}
 	{/if}
-
-	<div class="field" data-field="body">
-		<label class="label" for="body">
-			Fact
-			{#if kind?.textTemplate}<span class="optional">(optional)</span>{/if}
-		</label>
-		<textarea
-			id="body"
-			class="input body"
-			rows="2"
-			bind:this={textarea}
-			bind:value={body}
-			aria-invalid={!!errors.body}
-			aria-describedby="body-help"
-			placeholder={preview ?? ''}></textarea>
-		<div id="body-help">
-			{#if errors.body}<p class="error">{errors.body}</p>{/if}
-			{#if preview}
-				<p class="preview" class:overridden={!!body.trim()}>
-					<span class="preview-label">
-						{body.trim() ? 'Your text replaces' : 'Leave blank to use'}
-					</span>
-					{preview}
-				</p>
-			{/if}
-		</div>
-	</div>
-
-	<div class="pair">
-		<TagInput {store} bind:value={tagIds} />
-	</div>
 
 	<div class="save-bar">
 		<p class="visually-hidden" role="status">{savedMessage}</p>

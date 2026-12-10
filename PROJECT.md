@@ -173,8 +173,8 @@ Side works count only if the reader has marked that side book as read. Readers c
 Claude builds this form in code with Justin's guidance, starting from the reference mockup. It stays front-end only, with mock data, until Justin approves the UI (Phase 3a). Only then is it connected to Supabase (Phase 3b).
 
 - A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter, saved with Justin's account so phone and desktop agree, and he never sets them again until he moves on. It also shows whether the current book is released.
-- Field order: Kind, then Subject, then the fact text, because the Kind decides which subjects fit and whether a template can write the sentence. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type).
-- Kinds and subjects filter each other by entity type, and new Kinds can be added inline with a duplicate check.
+- Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type).
+- Which Kinds apply to a type can be changed from the Kind picker ("Edit list"). New Kinds can be added inline with a duplicate check, and apply to the subject's type.
 - Conditional fields: Value and About appear only when the Kind needs them.
 - Sentence templates: when the Kind has a `text_template`, the fact text is optional. The form shows a live preview of the sentence it will make ("Status change: Unconscious", "Stat: Dexterity raises to 10") and still lets Justin type his own text instead.
 - Grouped facts: a way to log facts that happen at the same time because of one action under a lead fact (for example, an "add a related fact" action on a saved fact). Grouped facts inherit the lead's chapter and can be about other entities. The "This chapter" list shows them under their lead.

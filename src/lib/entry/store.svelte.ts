@@ -165,7 +165,28 @@ export class EntryStore {
 		return entity;
 	}
 
-	addKind(name: string, valueType: ValueType, needsRelatedEntity: boolean): Kind {
+	// Whether a Kind is offered for subjects of a type. No types listed means every type.
+	kindFits(kind: Kind, typeId: string) {
+		return kind.subjectTypeIds.length === 0 || kind.subjectTypeIds.includes(typeId);
+	}
+
+	// Turns a Kind on or off for one subject type ("Edit list" in the Kind picker).
+	setKindForType(kindId: string, typeId: string, on: boolean) {
+		const kind = this.kind(kindId);
+		if (!kind) return;
+		const allTypes = this.entityTypes.map((t) => t.id);
+		const current = kind.subjectTypeIds.length ? kind.subjectTypeIds : allTypes;
+		const next = on ? [...new Set([...current, typeId])] : current.filter((id) => id !== typeId);
+		// Back to every type: store it as "no types listed".
+		kind.subjectTypeIds = next.length === allTypes.length ? [] : next;
+	}
+
+	addKind(
+		name: string,
+		valueType: ValueType,
+		needsRelatedEntity: boolean,
+		subjectTypeId: string
+	): Kind {
 		const kind: Kind = {
 			id: newId('k'),
 			name: name.trim(),
@@ -176,7 +197,7 @@ export class EntryStore {
 			needsRelationshipType: false,
 			changesEntityType: false,
 			textTemplate: null,
-			subjectTypeIds: [],
+			subjectTypeIds: [subjectTypeId],
 			aboutTypeIds: []
 		};
 		this.kinds.push(kind);
