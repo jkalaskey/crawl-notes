@@ -23,7 +23,7 @@ export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence' | 'sync'>;
 export class EntryStore {
 	books = mock.books;
 	chapters = mock.chapters;
-	entityTypes = mock.entityTypes;
+	entityTypes = $state([...mock.entityTypes]);
 	entitySubtypes = $state([...mock.entitySubtypes]);
 	relationshipTypes = mock.relationshipTypes;
 	entities = $state<Entity[]>([...mock.entities]);
@@ -95,6 +95,13 @@ export class EntryStore {
 	// A type's sub-types. Empty when it has none.
 	subtypesOf(typeId: string | null) {
 		return this.entitySubtypes.filter((s) => s.typeId === typeId);
+	}
+
+	// Adds an entity type (the New subject screen's "+ New type").
+	addType(name: string) {
+		const type = { id: newId('t'), name: name.trim() };
+		this.entityTypes.push(type);
+		return type;
 	}
 
 	// Adds a sub-type to a type (the New subject screen's "+ New sub-type").

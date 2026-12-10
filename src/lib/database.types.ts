@@ -238,10 +238,47 @@ export type Database = {
 					}
 				];
 			};
+			entity_subtypes: {
+				Row: {
+					created_at: string;
+					description: string | null;
+					entity_type_id: string;
+					id: string;
+					name: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					description?: string | null;
+					entity_type_id: string;
+					id?: string;
+					name: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					description?: string | null;
+					entity_type_id?: string;
+					id?: string;
+					name?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'entity_subtypes_entity_type_id_fkey';
+						columns: ['entity_type_id'];
+						isOneToOne: false;
+						referencedRelation: 'entity_types';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 			entity_type_reveals: {
 				Row: {
 					created_at: string;
 					entity_id: string;
+					entity_subtype_id: string | null;
 					entity_type_id: string;
 					fact_id: string | null;
 					id: string;
@@ -252,6 +289,7 @@ export type Database = {
 				Insert: {
 					created_at?: string;
 					entity_id: string;
+					entity_subtype_id?: string | null;
 					entity_type_id: string;
 					fact_id?: string | null;
 					id?: string;
@@ -261,6 +299,7 @@ export type Database = {
 				Update: {
 					created_at?: string;
 					entity_id?: string;
+					entity_subtype_id?: string | null;
 					entity_type_id?: string;
 					fact_id?: string | null;
 					id?: string;
@@ -316,6 +355,13 @@ export type Database = {
 						isOneToOne: false;
 						referencedRelation: 'chapters';
 						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entity_type_reveals_subtype_fkey';
+						columns: ['entity_subtype_id', 'entity_type_id'];
+						isOneToOne: false;
+						referencedRelation: 'entity_subtypes';
+						referencedColumns: ['id', 'entity_type_id'];
 					}
 				];
 			};
@@ -797,6 +843,8 @@ export type Database = {
 				Args: { at_chapter: string; side_books_read?: string[] };
 				Returns: {
 					entity_id: string;
+					entity_subtype_id: string;
+					entity_subtype_name: string;
 					entity_type_id: string;
 					entity_type_name: string;
 					name: string;
