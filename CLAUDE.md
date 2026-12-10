@@ -26,7 +26,9 @@ The full brief, schema and phase plan are in `PROJECT.md`. Read it before starti
 4. **Taxonomy lives in tables, never in code.** Entity types, Kinds, relationship types and tags must be addable from the UI. Don't hardcode them as enums or arrays in the app.
 5. **Spoiler safety is a correctness requirement.** Any query that serves facts, names, relationships or entities to a reader must be gated by position. See "Spoiler gating rules" in `PROJECT.md`. Write tests for the gating logic.
 6. **Row Level Security on every table.** Only Justin's account can write. No public read until the reader phase, and then only content from released books.
-7. **Design approval gate.** Don't build or restyle a user-facing screen until Justin has approved its design. If a phase needs a screen that hasn't been approved, stop and ask, or propose a wireframe in markdown first.
+7. **Design approval gate.**
+   - **Reader screens:** Justin designs them. Don't build or restyle one until he has approved its design. If a phase needs one that hasn't been approved, stop and ask, or propose a wireframe in markdown first.
+   - **Authoring screens** (entry form, cleanup tools): Claude builds them in code with Justin's guidance. Build them front end only with mock data first, and don't connect one to the database until Justin approves its UI.
 8. **Never lose a fact.** If a save fails (no signal, server error), keep the entry locally and retry. Show an unsynced indicator until it goes through.
 
 ## How to work
