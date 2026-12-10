@@ -517,9 +517,9 @@ A view normally runs with its creator's permissions and skips Row Level Security
 
 These rules come from `PROJECT.md`. They're built as three database functions (migration 5), and `tests/db/gating.test.ts` checks every rule with a fictional series.
 
-For a reader at position **P**:
+For a reader at position **P**, where P is the chapter they're reading now:
 
-1. A fact, name, or type reveal is visible if its chapter's position is at or below P and its book is released.
+1. A fact, name, or type reveal is visible if its chapter's position is below P and its book is released. The reader's own chapter is excluded because they're partway through it: someone who enters Chapter 5 sees everything up to the end of Chapter 4. **As built, the functions still include `at_chapter` itself** (at or below P). See "Still to build".
 2. An entity is visible if at least one of its facts or names is visible.
 3. An entity is shown by its most recent visible name and labeled with its most recent visible type and sub-type. If no type is visible yet, no type is shown.
 4. A relationship fact is visible only if both entities are visible. **As built, this applies to every fact that points at another entity**, not only relationships, so "gains [an item not yet revealed]" stays hidden too.
@@ -594,6 +594,7 @@ The project runs Postgres 17. That means new rows get their random IDs from `gen
 ## 8. Still to build
 
 - **Opening the reader functions** (reader phase): a migration that lets readers call them.
+- **Excluding the reader's current chapter** (reader phase): change the reader functions so `at_chapter` is the chapter being read and only earlier chapters count (below P, not at or below), and update `tests/db/gating.test.ts` to match. "Earlier" follows reading order and the side books the reader has read, so it crosses book boundaries correctly. The first chapter of the series shows nothing.
 
 ## 9. Open decisions
 

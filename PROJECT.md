@@ -27,7 +27,7 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 
 ### Reading (later)
 
-- As a reader, I set my book and chapter, and I only see what I've reached.
+- As a reader, I enter the book and chapter I'm reading, and I only see what was revealed before that chapter, so nothing in the chapter I'm partway through is spoiled.
 - As a reader, I tap a name and get a card with what I knew about that character at my position.
 - As a reader, I see a character's bio grow as I progress, plus stat progression and relationships.
 
@@ -163,9 +163,10 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 
 ## Spoiler gating rules
 
-For a reader at position **P**:
+For a reader at position **P**, where P is the chapter they're reading now:
 
-1. A fact, name or type reveal is visible if its chapter's position is ≤ P and its book is released.
+1. A fact, name or type reveal is visible if its chapter's position is < P and its book is released. The reader's own chapter is excluded because they're partway through it. Someone who enters Chapter 5 sees everything up to the end of Chapter 4.
+   - "The chapter before" means the previous chapter the reader counts in reading order, not the chapter number minus one. That way it works across book boundaries, prologues, and interludes, and it skips side books the reader hasn't marked as read. Entering the first chapter of the series shows nothing.
 2. An entity is visible if at least one of its facts or names is visible.
 3. An entity is shown by its most recent visible name, and labeled with its most recent visible type and sub-type. If no type is visible yet, no type is shown.
 4. A relationship fact is visible only if **both** entities are visible.
