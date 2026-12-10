@@ -170,7 +170,7 @@ Side works count only if the reader has marked that side book as read. Readers c
 
 ## Entry experience requirements
 
-Claude builds this form in code with Justin's guidance, starting from the reference mockup. It stays front-end only, with mock data, until Justin approves the UI (Phase 2). Only then is it connected to Supabase (Phase 3).
+Claude builds this form in code with Justin's guidance, starting from the reference mockup. It stays front-end only, with mock data, until Justin approves the UI (Phase 3a). Only then is it connected to Supabase (Phase 3b).
 
 - A sticky session header with the current book and chapter, set once and inherited by every fact.
 - Facts come first: the fact text (one sentence or more), then a Subject typeahead. Creating a new entity happens inline (type a name, press Enter, pick a type).
@@ -183,15 +183,18 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - Phone-first: the save button within thumb reach, typeahead opens as a full-screen sheet on phones, 44px targets.
 - Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required.
 - Optional later: a quick-entry shorthand bar (`@Carl stat Strength 10`).
+- No per-fact confidence or draft state (decided 2026-12-09). Drafting happens at the book level: a book's facts stay private until the book is released.
 
-Reference mockup (desktop): the design canvas "DCC companion — fact entry tool." It's a starting point, not a spec: it predates the schema (it has a Confidence picker and draft/verified states that have no columns, and no template preview or grouped facts), and it uses real character names that must not carry into the code. Screenshots of the approved UI go in `/design`.
+Reference mockup (desktop): the design canvas "DCC companion — fact entry tool." It's a starting point, not a spec: it predates the schema (it has a Confidence picker and draft/verified states, both dropped, and no template preview or grouped facts), and it uses real character names that must not carry into the code. Screenshots of the approved UI go in `/design`.
 
 ## Phase plan
 
 0. **Setup:** repo, SvelteKit app, Netlify deploy, Supabase project, single-user login (email and password, sign-ups off), RLS so only Justin writes. Fill in the Commands section of `CLAUDE.md`.
 1. **Schema:** migrations for everything above, the history trigger, `pg_trgm` and seed taxonomy. Justin enters the DCC book and chapter lists himself. Write gating-logic tests with fictional fixtures.
-2. **Entry form UI (front end only):** Claude builds the entry form in SvelteKit, starting from the reference mockup and iterating with Justin's guidance on phone and desktop. Mock data only, using fictional placeholders (hard rule 2). No Supabase reads or writes. The phase ends when Justin approves the UI.
-3. **Entry form wiring:** connect the approved UI to Supabase: load taxonomy, entities and chapters; save facts, new entities, Kinds and tags; the local save queue with retry and the unsynced indicator. Tests for the save queue. UI changes in this phase are limited to what the real data needs.
+2. **Design gate:** folded into Phase 3. Justin doesn't design the authoring screens himself; Claude builds them with his guidance (see `CLAUDE.md` rule 7).
+3. **Entry form,** in two steps:
+   - **3a. UI (front end only):** Claude builds the entry form in SvelteKit, starting from the reference mockup and iterating with Justin's guidance on phone and desktop. Mock data only, using fictional placeholders (hard rule 2). No Supabase reads or writes. Ends when Justin approves the UI.
+   - **3b. Wiring:** connect the approved UI to Supabase: load taxonomy, entities and chapters; save facts, new entities, Kinds and tags; the local save queue with retry and the unsynced indicator. Tests for the save queue. UI changes in this step are limited to what the real data needs.
 4. **Cleanup tools:** search, entity timeline page, edit, a list of facts that need attention (`fact_issues`), release a book, merge entities, rename and merge taxonomy terms, view and restore history.
 5. **Book 1 pilot:** Justin logs Book 1. Collect friction points and revise the schema and UI before continuing.
 6. **Backups:** a scheduled export (SQL and CSV) to a place Justin controls.
