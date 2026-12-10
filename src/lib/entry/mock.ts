@@ -15,6 +15,7 @@ import type {
 	EntityType,
 	Fact,
 	Kind,
+	NameType,
 	RelationshipType,
 	Tag
 } from './types';
@@ -39,7 +40,7 @@ const typeNames = [
 	'Mob',
 	'Boss',
 	'Pet',
-	'Place',
+	'Location',
 	'Floor',
 	'Party/Group',
 	'Faction',
@@ -54,8 +55,11 @@ const typeNames = [
 	'Buff/Debuff',
 	'Quest',
 	'Stat',
-	'Event',
-	'Term'
+	'Key event',
+	'Term',
+	'Deity',
+	'AI',
+	'System'
 ];
 export const entityTypes: EntityType[] = typeNames.map((name) => ({ id: `t-${name}`, name }));
 
@@ -84,6 +88,7 @@ function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind
 		needsRelatedEntity: false,
 		needsRelationshipType: false,
 		changesEntityType: false,
+		addsName: false,
 		textTemplate: null,
 		subjectTypeIds: [],
 		aboutTypeIds: [],
@@ -158,7 +163,15 @@ export const kinds: Kind[] = [
 	kind('Appears', 'Notable appearance, useful for "first seen"'),
 	kind('Type change', "The entity's type changes or is revealed. Also records the new type", {
 		changesEntityType: true
+	}),
+	kind('New name', 'A new name, nickname, or other name is revealed. Also records the name', {
+		addsName: true
 	})
+];
+
+export const nameTypes: NameType[] = [
+	{ id: 'n1', name: 'Name', isMainName: true },
+	{ id: 'n2', name: 'Nickname', isMainName: false }
 ];
 
 export const relationshipTypes: RelationshipType[] = [
@@ -168,14 +181,15 @@ export const relationshipTypes: RelationshipType[] = [
 	{ id: 'r4', name: 'allied with', inverseName: null, isSymmetric: true },
 	{ id: 'r5', name: 'enemy of', inverseName: null, isSymmetric: true },
 	{ id: 'r6', name: 'related to', inverseName: null, isSymmetric: true },
-	{ id: 'r7', name: 'see also', inverseName: null, isSymmetric: true }
+	{ id: 'r7', name: 'see also', inverseName: null, isSymmetric: true },
+	{ id: 'r8', name: 'sponsors', inverseName: 'sponsored by', isSymmetric: false }
 ];
 
 export const entities: Entity[] = [
 	{ id: 'e1', name: 'Test Character', typeId: t('Character'), subtypeId: 's1' },
 	{ id: 'e2', name: 'Test Companion', typeId: t('Character') },
 	{ id: 'e3', name: '[Mob A]', typeId: t('Mob') },
-	{ id: 'e4', name: '[Place A]', typeId: t('Place') },
+	{ id: 'e4', name: '[Location A]', typeId: t('Location') },
 	{ id: 'e5', name: '[Item A]', typeId: t('Item'), subtypeId: 's4' },
 	{ id: 'e6', name: '[Item B]', typeId: t('Item') },
 	{ id: 'e7', name: '[Stat A]', typeId: t('Stat') },
@@ -204,6 +218,8 @@ function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequ
 		relationshipTypeId: null,
 		newTypeId: null,
 		newSubtypeId: null,
+		newName: null,
+		newNameTypeId: null,
 		body: null,
 		valueNumber: null,
 		valueText: null,

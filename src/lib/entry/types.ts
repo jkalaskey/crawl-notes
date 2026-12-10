@@ -18,6 +18,10 @@ export type Chapter = {
 
 export type EntityType = { id: string; name: string };
 
+// What sort of name a name is: Name, Nickname… isMainName decides how
+// readers see it: as the subject's name, or under "also known as".
+export type NameType = { id: string; name: string; isMainName: boolean };
+
 // A finer kind within one type. Optional: a subject can have none.
 export type EntitySubtype = { id: string; typeId: string; name: string };
 
@@ -43,6 +47,7 @@ export type Kind = {
 	needsRelatedEntity: boolean;
 	needsRelationshipType: boolean;
 	changesEntityType: boolean;
+	addsName: boolean; // the "New name" Kind: saving also records a name
 	textTemplate: string | null;
 	subjectTypeIds: string[]; // empty = offered for every type
 	aboutTypeIds: string[]; // empty = About picker offers every type
@@ -70,6 +75,8 @@ export type Fact = {
 	relationshipTypeId: string | null;
 	newTypeId: string | null; // only for the Type change Kind
 	newSubtypeId: string | null; // optional, with newTypeId
+	newName: string | null; // only for the New name Kind
+	newNameTypeId: string | null; // with newName
 	body: string | null; // null when the Kind's template makes the sentence
 	valueNumber: number | null;
 	valueText: string | null;

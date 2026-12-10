@@ -25,6 +25,7 @@ export class EntryStore {
 	chapters = mock.chapters;
 	entityTypes = $state([...mock.entityTypes]);
 	entitySubtypes = $state([...mock.entitySubtypes]);
+	nameTypes = $state([...mock.nameTypes]);
 	relationshipTypes = mock.relationshipTypes;
 	entities = $state<Entity[]>([...mock.entities]);
 	kinds = $state<Kind[]>([...mock.kinds]);
@@ -101,6 +102,14 @@ export class EntryStore {
 	addType(name: string) {
 		const type = { id: newId('t'), name: name.trim() };
 		this.entityTypes.push(type);
+		return type;
+	}
+
+	// Adds a name type (the fact form's "+ New name type"). Off the main-name
+	// switch, so a new type shows under "also known as" for readers.
+	addNameType(name: string) {
+		const type = { id: newId('n'), name: name.trim(), isMainName: false };
+		this.nameTypes.push(type);
 		return type;
 	}
 
@@ -226,6 +235,7 @@ export class EntryStore {
 			needsRelatedEntity,
 			needsRelationshipType: false,
 			changesEntityType: false,
+			addsName: false,
 			textTemplate: null,
 			subjectTypeIds: [subjectTypeId],
 			aboutTypeIds: []

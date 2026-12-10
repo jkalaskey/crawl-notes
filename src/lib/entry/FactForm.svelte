@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import AddName from './AddName.svelte';
 	import EntityPicker from './EntityPicker.svelte';
 	import KindPicker from './KindPicker.svelte';
 	import TagInput from './TagInput.svelte';
@@ -32,6 +33,9 @@
 	let relationshipTypeId = $state('');
 	let newTypeId = $state('');
 	let newSubtypeId = $state(''); // '' = no sub-type
+	let newName = $state('');
+	let newNameTypeId = $state('');
+	let addingNameType = $state(false);
 	let valueInput = $state('');
 	let tagIds = $state<string[]>([]);
 
@@ -82,6 +86,11 @@
 			newTypeId = '';
 			newSubtypeId = '';
 		}
+		if (!kind?.addsName) {
+			newName = '';
+			newNameTypeId = '';
+			addingNameType = false;
+		}
 		if (!kind || kind.valueType === 'none') valueInput = '';
 	});
 
@@ -101,6 +110,8 @@
 			(newSubtypeId || null) === (subject?.subtypeId ?? null)
 		)
 			e.newType = 'That’s already its type. Pick a different type or sub-type.';
+		if (kind?.addsName && !newName.trim()) e.newName = 'Enter the name.';
+		if (kind?.addsName && !newNameTypeId) e.newNameType = 'Pick a name type.';
 		if (kind?.valueRequired && valueInput.trim() === '') e.value = 'This Kind needs a value.';
 		if (
 			kind?.valueType === 'number' &&
@@ -130,6 +141,8 @@
 			relationshipTypeId: relationshipTypeId || null,
 			newTypeId: newTypeId || null,
 			newSubtypeId: newSubtypeId || null,
+			newName: newName.trim() || null,
+			newNameTypeId: newNameTypeId || null,
 			body: body.trim() || null,
 			valueNumber,
 			valueText,
@@ -147,6 +160,8 @@
 		body = '';
 		kindId = null;
 		valueInput = '';
+		newName = '';
+		newNameTypeId = '';
 		tagIds = [];
 		// Back to the top: the next fact starts with its Kind.
 		document.querySelector<HTMLElement>('[data-field="kind"] button')?.focus();
@@ -200,7 +215,7 @@
 		</div>
 
 		{#if kind}
-			{#if kind && (kind.needsRelatedEntity || kind.valueType !== 'none' || kind.changesEntityType)}
+			{#if kind && (kind.needsRelatedEntity || kind.valueType !== 'none' || kind.changesEntityType || kind.addsName)}
 				<div class="details">
 					{#if kind.needsRelationshipType}
 						<div class="field" data-field="relationship">
@@ -306,6 +321,65 @@
 										<option value={s.id}>{s.name}</option>
 									{/each}
 								</select>
+							</div>
+						{/if}
+					{/if}
+
+					{#if kind.addsName}
+						<div class="field" data-field="newName">
+							<label class="label" for="new-name">Name</label>
+							<input
+								id="new-name"
+								class="input"
+								bind:value={newName}
+								aria-invalid={!!errors.newName}
+								autocomplete="off"
+							/>
+							{#if errors.newName}<p class="error">{errors.newName}</p>{/if}
+						</div>
+
+						<div class="field" data-field="newNameType">
+							<label class="label" for="new-name-type">Name type</label>
+							<select
+								id="new-name-type"
+								class="input"
+								bind:value={newNameTypeId}
+								aria-invalid={!!errors.newNameType}
+							>
+								<option value="" disabled>Pick one</option>
+								{#each store.nameTypes as t (t.id)}
+									<option value={t.id}>{t.name}</option>
+								{/each}
+							</select>
+							{#if errors.newNameType}<p class="error">{errors.newNameType}</p>{/if}
+							{#if !addingNameType}
+								<button
+									type="button"
+									class="button quiet add-name-type"
+									onclick={() => (addingNameType = true)}
+								>
+									+ New name type
+								</button>
+							{/if}
+						</div>
+
+						{#if addingNameType}
+							<div class="span-all">
+								<AddName
+									id="new-name-type-name"
+									label="New name type"
+									action="Add name type"
+									existing={store.nameTypes}
+									onadd={(name) => {
+										newNameTypeId = store.addNameType(name).id;
+										addingNameType = false;
+									}}
+									onuse={(id) => {
+										newNameTypeId = id;
+										addingNameType = false;
+									}}
+									oncancel={() => (addingNameType = false)}
+								/>
 							</div>
 						{/if}
 					{/if}
@@ -416,6 +490,15 @@
 		border: 1px solid var(--line);
 		border-radius: 12px;
 		background: var(--subtle);
+	}
+
+	/* Spans the whole details grid. */
+	.span-all {
+		grid-column: 1 / -1;
+	}
+
+	.add-name-type {
+		align-self: flex-start;
 	}
 
 	.number {
