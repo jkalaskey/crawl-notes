@@ -95,7 +95,6 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
   - `revealed_at_chapter_id`.
   - `sequence`: order within the chapter, so "gains X" then "loses X" in the same chapter adds up correctly. Set automatically in the order facts are logged; Justin only touches it (drag to reorder) if he logs something out of order.
   - `supersedes_fact_id` (optional): points from the **newer** fact to the older one it replaces. Logging a correction is a single new row; the older fact isn't touched.
-  - `ref`: page or location.
   - `parent_fact_id` (optional): the lead fact this one is grouped under, for things that happen at the same time because of one action. One level only. A grouped fact always shares its lead's chapter and moves with it. Readers see grouped facts right after their lead.
 - `fact_tags`: join between facts and tags.
 - `audit_log`: history for every table. On every insert, update or delete, a trigger saves the table name, row ID, the operation, the old row (as JSONB; empty for an insert), who made the change, the time, and a `change_group_id`. All rows changed by one action (a merge, a rename) share a group ID so the whole action can be undone together, in reverse order of `id`. Inserts are recorded so undoing an action can remove the rows it created.

@@ -22,7 +22,7 @@ The full brief, schema and phase plan are in `PROJECT.md`. Read it before starti
 
 1. **No AI-written book content.** Never generate, suggest, auto-complete, summarize or "seed" facts, names, descriptions or any other content about the DCC books. This includes content from your own training data and from fan wikis. Every fact in the database is typed by Justin. You help with code only.
 2. **No real DCC content in test or seed data.** Fixtures, demos and tests use clearly fictional placeholders ("Test Character", "[Item A]"). This protects against spoilers and keeps the human-made promise true.
-3. **No book text stored verbatim.** Facts are paraphrased by Justin. The `ref` field holds a page or location, not quotes.
+3. **No book text stored verbatim.** Facts are paraphrased by Justin, never quoted.
 4. **Taxonomy lives in tables, never in code.** Entity types, Kinds, relationship types and tags must be addable from the UI. Don't hardcode them as enums or arrays in the app.
 5. **Spoiler safety is a correctness requirement.** Any query that serves facts, names, relationships or entities to a reader must be gated by position. See "Spoiler gating rules" in `PROJECT.md`. Write tests for the gating logic.
 6. **Row Level Security on every table.** Only Justin's account can write. No public read until the reader phase, and then only content from released books.
