@@ -95,12 +95,14 @@
 	});
 
 	// Puts keyboard focus on a field by its data-field name. The Kind field
-	// opens with its "Edit list" button, so aim past it at the Kind chips.
+	// opens with its "Edit list" button, so aim past it at the first Kind
+	// (or "+ Add Kind" when the list is empty).
 	function focusField(name: string) {
 		const field = document.querySelector(`[data-field="${name}"]`);
 		const target =
-			(name === 'kind' ? field?.querySelector<HTMLElement>('button.kind') : null) ??
-			field?.querySelector<HTMLElement>(':is(input, textarea, select, button)');
+			(name === 'kind'
+				? field?.querySelector<HTMLElement>('input[name="kind"], button.kind')
+				: null) ?? field?.querySelector<HTMLElement>(':is(input, textarea, select, button)');
 		target?.focus();
 	}
 

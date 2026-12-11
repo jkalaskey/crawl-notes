@@ -1,6 +1,7 @@
 <!--
 	Picks the fact's Kind. Only Kinds that apply to the subject's type are
-	shown. "Edit list" changes which Kinds apply to that type. "+ Add Kind"
+	shown. The Kinds are one Tab stop; the arrow keys move between them.
+	"Edit list" changes which Kinds apply to that type. "+ Add Kind"
 	adds a new one for that type, and warns about names close to existing Kinds.
 -->
 <script lang="ts">
@@ -26,6 +27,9 @@
 	let nameInput = $state<HTMLInputElement>();
 	let addButton = $state<HTMLButtonElement>();
 	let chipsEl = $state<HTMLDivElement>();
+	// Set when a tap starts on the already-picked Kind, so the tap unpicks it.
+	// (A radio button can't be unpicked on its own.)
+	let unpickId: string | null = null;
 
 	const typeName = $derived(store.typeName(subjectTypeId));
 	const shown = $derived(store.kinds.filter((k) => store.kindFits(k, subjectTypeId)));
@@ -66,7 +70,7 @@
 		newValueType = 'none';
 		newNeedsAbout = false;
 		await tick(); // wait for the list to show again
-		if (focus === 'picked') chipsEl?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+		if (focus === 'picked') chipsEl?.querySelector<HTMLElement>('input:checked')?.focus();
 		else addButton?.focus();
 	}
 </script>
@@ -94,17 +98,33 @@
 			{/each}
 		</div>
 	{:else}
+		<!-- Radio buttons styled as chips: Tab enters the list once, the arrow
+		     keys move through it and pick as they go, Tab leaves. -->
 		<div class="chips" bind:this={chipsEl}>
 			{#each shown as kind (kind.id)}
-				<button
-					type="button"
+				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+				<label
 					class="kind"
-					aria-pressed={kind.id === value}
 					title={kind.description}
-					onclick={() => (value = kind.id === value ? null : kind.id)}
+					onpointerdown={() => (unpickId = kind.id === value ? kind.id : null)}
 				>
+					<input
+						type="radio"
+						name="kind"
+						value={kind.id}
+						bind:group={value}
+						onclick={() => {
+							// Tapping the picked Kind again unpicks it.
+							if (unpickId === kind.id) value = null;
+							unpickId = null;
+						}}
+						onkeydown={(e) => {
+							// Enter would submit the form. Ctrl+Enter still saves.
+							if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) e.preventDefault();
+						}}
+					/>
 					{kind.name}
-				</button>
+				</label>
 			{/each}
 			{#if !adding}
 				<button type="button" class="kind add" bind:this={addButton} onclick={openAdd}>
@@ -112,7 +132,7 @@
 				</button>
 			{/if}
 		</div>
-		<!-- The picked Kind's description. Screen readers announce it on pick. -->
+		<!-- The picked Kind's description. Arrowing through the Kinds previews each one. -->
 		<div class="kind-description" aria-live="polite">
 			{#if picked?.description}
 				<p class="hint">{picked.description}</p>
@@ -157,9 +177,7 @@
 				{#if exists}
 					<p class="error">
 						“{exists.name}” already exists.
-						<button type="button" class="link" onclick={() => use(exists.id)}>
-							Use it
-						</button>
+						<button type="button" class="link" onclick={() => use(exists.id)}> Use it </button>
 					</p>
 				{:else if near.length}
 					<p class="hint">
@@ -241,6 +259,10 @@
 	}
 
 	.kind {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		box-sizing: border-box;
 		min-height: var(--touch);
 		padding: 0 14px;
 		border-radius: 999px;
@@ -249,10 +271,25 @@
 		cursor: pointer;
 	}
 
-	.kind[aria-pressed='true'] {
+	/* The radio dot is hidden but still takes focus and arrow keys;
+	   the chip around it shows the picked state and the focus ring. */
+	.kind input[type='radio'] {
+		position: absolute;
+		opacity: 0;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+	}
+
+	.kind:has(input[type='radio']:checked) {
 		border-color: var(--ink);
 		background: var(--ink);
 		color: #fff;
+	}
+
+	.kind:has(input[type='radio']:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	/* The box stays when nothing is picked (so screen readers hear the change),
@@ -272,10 +309,7 @@
 	}
 
 	.kind.toggle {
-		display: inline-flex;
-		align-items: center;
 		gap: 8px;
-		box-sizing: border-box;
 	}
 
 	.kind.toggle:has(input:checked) {

@@ -180,7 +180,12 @@
 		<button type="button" class="button" onclick={switchChapter}>
 			Switch to {pendingChapterId ? shortName(pendingChapterId) : ''}
 		</button>
-		<button type="button" class="button primary" bind:this={stayButton} onclick={() => confirm.close()}>
+		<button
+			type="button"
+			class="button primary"
+			bind:this={stayButton}
+			onclick={() => confirm.close()}
+		>
 			Stay on {shortName(store.chapterId)}
 		</button>
 	</div>
