@@ -4,8 +4,8 @@
 // Books, chapters, entities and facts are fictional placeholders (CLAUDE.md,
 // hard rule 2). Entity types, Kinds and relationship types copy the starting
 // taxonomy in PROJECT.md. Sub-types are placeholders, because the real ones
-// are terms from the books. A few Kinds are narrowed to some subject types
-// here (the real starting list has none) so the prototype shows the filter.
+// are terms from the books. Like the real starting list, every Kind starts
+// out offered for every type; "Edit list" in the Kind picker narrows them.
 
 import type {
 	Book,
@@ -65,7 +65,6 @@ const typeNames = [
 export const entityTypes: EntityType[] = typeNames.map((name) => ({ id: `t-${name}`, name }));
 
 const t = (name: string) => `t-${name}`;
-const living = [t('Character'), t('Mob'), t('Boss'), t('Pet')];
 
 // Placeholder sub-types for three of the types.
 export const entitySubtypes: EntitySubtype[] = [
@@ -77,7 +76,6 @@ export const entitySubtypes: EntitySubtype[] = [
 	['Loot box', '[Tier A]'],
 	['Loot box', '[Tier B]']
 ].map(([type, name], i) => ({ id: `s${i + 1}`, typeId: t(type), name }));
-const social = [...living, t('Party/Group'), t('Faction')];
 
 function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind {
 	return {
@@ -100,7 +98,7 @@ function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind
 export const kinds: Kind[] = [
 	kind('Description', 'What it is or looks like, how it works'),
 	kind('Backstory', "History from before the story's present, or revealed past"),
-	kind('Trait', 'Personality, habit or behavior', { subjectTypeIds: living }),
+	kind('Trait', 'Personality, habit or behavior'),
 	kind('Status change', 'Dies, transforms, is destroyed, is promoted and so on', {
 		valueType: 'text',
 		textTemplate: 'Status change: {value}'
@@ -110,19 +108,16 @@ export const kinds: Kind[] = [
 		valueRequired: true,
 		needsRelatedEntity: true,
 		aboutTypeIds: [t('Stat')],
-		subjectTypeIds: living,
 		textTemplate: 'Stat: {about} {change} {value}'
 	}),
 	kind('Level', 'Overall level at this point', {
 		valueType: 'number',
 		valueRequired: true,
-		subjectTypeIds: living,
 		textTemplate: 'Level {change} {value}'
 	}),
 	kind('Ability gained', 'Gains a spell or skill', {
 		needsRelatedEntity: true,
 		aboutTypeIds: [t('Spell'), t('Skill')],
-		subjectTypeIds: living,
 		textTemplate: 'Ability gained: {about}'
 	}),
 	kind('Ability level', "A spell's or skill's level at this point", {
@@ -130,7 +125,6 @@ export const kinds: Kind[] = [
 		valueRequired: true,
 		needsRelatedEntity: true,
 		aboutTypeIds: [t('Spell'), t('Skill')],
-		subjectTypeIds: living,
 		textTemplate: 'Ability level: {about} {change} {value}'
 	}),
 	kind('Item gained', 'Acquires an item', {
@@ -146,13 +140,11 @@ export const kinds: Kind[] = [
 	kind('Relationship starts', 'A relationship or membership begins', {
 		needsRelatedEntity: true,
 		needsRelationshipType: true,
-		subjectTypeIds: social,
 		textTemplate: 'Relationship starts: {relationship} {about}'
 	}),
 	kind('Relationship ends', 'A relationship or membership ends', {
 		needsRelatedEntity: true,
 		needsRelationshipType: true,
-		subjectTypeIds: social,
 		textTemplate: 'Relationship ends: {relationship} {about}'
 	}),
 	kind('Achievement earned', 'Earns an achievement or title', {
