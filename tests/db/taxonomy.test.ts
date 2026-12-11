@@ -283,7 +283,7 @@ describe('starting list', () => {
 				(select count(*)::int from public.tags) as tags
 		`);
 		expect(rows[0]).toEqual({
-			entity_types: 24,
+			entity_types: 25,
 			entity_subtypes: 16,
 			name_types: 2,
 			kinds: 17,

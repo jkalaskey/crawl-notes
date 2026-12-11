@@ -136,7 +136,7 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 
 ## Starting taxonomy (seed data, editable later)
 
-**Entity types:** Character, Mob (common mobs, not including named bosses), Boss (named bosses), Pet, Location, Floor, Party/Group, Faction, Item, Spell, Skill, Class, Race, Achievement, Title, Loot box, Buff/Debuff, Quest, Stat, Key event, Term, Deity, AI, System (the dungeon crawl as a whole).
+**Entity types:** Character, Mob (common mobs, not including named bosses), Boss (named bosses), Pet, Location, Floor, Party/Group, Faction, Item, Spell, Skill, Class, Race, Achievement, Title, Loot box, Buff, Debuff, Quest, Stat, Key event, Term, Deity, AI, System (the dungeon crawl as a whole).
 
 **Sub-types:**
 
