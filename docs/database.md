@@ -16,20 +16,20 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 
 ### What exists now and what is planned
 
-| Part                                                                              | Status         | Where                                   |
-| --------------------------------------------------------------------------------- | -------------- | --------------------------------------- |
-| `admins` table and the `is_admin()` check                                         | Built          | Migration 0 (admins)                    |
-| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built          | Migration 1 (foundations)               |
-| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built          | Migration 2 (structure)                 |
-| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built          | Migration 3 (taxonomy)                  |
-| Content tables (entities, names, type reveals, facts, fact tags), `fact_issues`   | Built          | Migration 4 (content)                   |
-| Spoiler gating functions for readers (closed until the reader phase)              | Built          | Migration 5 (reader_gating)             |
-| Sentence templates on Kinds, grouped facts                                        | Built          | Migration 6 (fact_templates_and_groups) |
-| Entity sub-types, Mob/Boss/Pet types, sub-types for readers                       | Built          | Migration 7 (entity_subtypes)           |
-| Renamed and added types, Native, "sponsors" relationship                          | Built          | Migration 8 (taxonomy_updates)          |
-| Name types, the "New name" Kind, main names for readers, `reader_names`           | Built          | Migration 9 (name_types)                |
-| Buff and Debuff as separate types                                                 | Built          | Migration 10 (split_buff_debuff)        |
-| No page or location on facts                                                      | Not pushed yet | Migration 11 (drop_fact_ref)            |
+| Part                                                                              | Status | Where                                   |
+| --------------------------------------------------------------------------------- | ------ | --------------------------------------- |
+| `admins` table and the `is_admin()` check                                         | Built  | Migration 0 (admins)                    |
+| Fuzzy text matching (`pg_trgm`), `updated_at` trigger, `audit_log` table          | Built  | Migration 1 (foundations)               |
+| `series`, `books`, `chapters` tables, `chapter_positions` view                    | Built  | Migration 2 (structure)                 |
+| Taxonomy tables and starting list (entity types, Kinds, relationship types, tags) | Built  | Migration 3 (taxonomy)                  |
+| Content tables (entities, names, type reveals, facts, fact tags), `fact_issues`   | Built  | Migration 4 (content)                   |
+| Spoiler gating functions for readers (closed until the reader phase)              | Built  | Migration 5 (reader_gating)             |
+| Sentence templates on Kinds, grouped facts                                        | Built  | Migration 6 (fact_templates_and_groups) |
+| Entity sub-types, Mob/Boss/Pet types, sub-types for readers                       | Built  | Migration 7 (entity_subtypes)           |
+| Renamed and added types, Native, "sponsors" relationship                          | Built  | Migration 8 (taxonomy_updates)          |
+| Name types, the "New name" Kind, main names for readers, `reader_names`           | Built  | Migration 9 (name_types)                |
+| Buff and Debuff as separate types                                                 | Built  | Migration 10 (split_buff_debuff)        |
+| No page or location on facts                                                      | Built  | Migration 11 (drop_fact_ref)            |
 
 The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, and `drop_fact_ref` (migrations 7–11).
 

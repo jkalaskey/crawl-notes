@@ -486,7 +486,6 @@ export type Database = {
 					id: string;
 					kind_id: string;
 					parent_fact_id: string | null;
-					ref: string | null;
 					related_entity_id: string | null;
 					relationship_type_id: string | null;
 					revealed_at_chapter_id: string;
@@ -504,7 +503,6 @@ export type Database = {
 					id?: string;
 					kind_id: string;
 					parent_fact_id?: string | null;
-					ref?: string | null;
 					related_entity_id?: string | null;
 					relationship_type_id?: string | null;
 					revealed_at_chapter_id: string;
@@ -521,7 +519,6 @@ export type Database = {
 					id?: string;
 					kind_id?: string;
 					parent_fact_id?: string | null;
-					ref?: string | null;
 					related_entity_id?: string | null;
 					relationship_type_id?: string | null;
 					revealed_at_chapter_id?: string;
