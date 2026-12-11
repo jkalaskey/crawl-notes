@@ -17,6 +17,11 @@
 	let dialog: HTMLDialogElement;
 	let pickBookId = $state('');
 
+	// The "Switch chapters?" warning, and the chapter it would switch to.
+	let confirm: HTMLDialogElement;
+	let stayButton: HTMLButtonElement;
+	let pendingChapterId = $state<string | null>(null);
+
 	const ordered = $derived(store.orderedChapters);
 	const index = $derived(ordered.findIndex((c) => c.id === store.chapterId));
 	const chapterLabel = $derived(
@@ -24,18 +29,50 @@
 	);
 	const pickChapters = $derived(store.chapters.filter((c) => c.bookId === pickBookId));
 
+	// The header's height, shared as a CSS variable so a field reached with
+	// Tab scrolls clear of it (see scroll-padding in entry.css).
+	let headerHeight = $state(0);
+	$effect(() => {
+		document.documentElement.style.setProperty('--header-height', `${headerHeight}px`);
+	});
+
+	// "Chapter 5" within the current book, "Book 2 · Chapter 1" outside it.
+	function shortName(id: string) {
+		const chapter = store.chapters.find((c) => c.id === id)!;
+		if (chapter.bookId !== store.book.id) return store.chapterName(id);
+		return /^\d+$/.test(chapter.label) ? `Chapter ${chapter.label}` : chapter.label;
+	}
+
+	// Every chapter change comes through here. With a fact under way, ask first.
+	function goTo(id: string | undefined) {
+		if (!id || id === store.chapterId) return;
+		if (!store.factInProgress) {
+			store.setChapter(id);
+			return;
+		}
+		pendingChapterId = id;
+		confirm.showModal();
+		// Staying is the safe choice, so Enter or Space picks it.
+		stayButton.focus();
+	}
+
+	function switchChapter() {
+		if (pendingChapterId) store.setChapter(pendingChapterId);
+		confirm.close();
+	}
+
 	function openPicker() {
 		pickBookId = store.book.id;
 		dialog.showModal();
 	}
 
 	function choose(id: string) {
-		store.setChapter(id);
 		dialog.close();
+		goTo(id);
 	}
 </script>
 
-<header class="header">
+<header class="header" bind:clientHeight={headerHeight}>
 	<div class="inner">
 		<div class="brand">
 			<span class="logo" aria-hidden="true">CN</span>
@@ -56,7 +93,7 @@
 				class="step"
 				aria-label="Previous chapter"
 				disabled={index <= 0}
-				onclick={() => store.stepChapter(-1)}
+				onclick={() => goTo(ordered[index - 1]?.id)}
 			>
 				‹
 			</button>
@@ -69,7 +106,7 @@
 				class="step"
 				aria-label="Next chapter"
 				disabled={index >= ordered.length - 1}
-				onclick={() => store.stepChapter(1)}
+				onclick={() => goTo(ordered[index + 1]?.id)}
 			>
 				›
 			</button>
@@ -123,6 +160,30 @@
 			</li>
 		{/each}
 	</ul>
+</dialog>
+
+<!-- Asks before changing the chapter while a fact is under way. Escape stays. -->
+<dialog
+	bind:this={confirm}
+	aria-labelledby="confirm-title"
+	class="picker confirm"
+	onclose={() => (pendingChapterId = null)}
+>
+	<h2 id="confirm-title">Switch chapters?</h2>
+	{#if pendingChapterId}
+		<p>
+			You’ve started a fact in {shortName(store.chapterId)}. If you switch, it will save to
+			{shortName(pendingChapterId)} instead.
+		</p>
+	{/if}
+	<div class="confirm-actions">
+		<button type="button" class="button" onclick={switchChapter}>
+			Switch to {pendingChapterId ? shortName(pendingChapterId) : ''}
+		</button>
+		<button type="button" class="button primary" bind:this={stayButton} onclick={() => confirm.close()}>
+			Stay on {shortName(store.chapterId)}
+		</button>
+	</div>
 </dialog>
 
 <style>
@@ -333,6 +394,18 @@
 		color: #fff;
 	}
 
+	.confirm p {
+		margin: 8px 0 20px;
+	}
+
+	/* Stay (the safe choice) sits on the right, where the eye ends. */
+	.confirm-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 8px;
+	}
+
 	@media (max-width: 640px) {
 		.inner {
 			padding: 8px 12px;
@@ -353,6 +426,15 @@
 			margin: auto 0 0;
 			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 			padding-bottom: calc(20px + env(safe-area-inset-bottom));
+		}
+
+		/* Full-width buttons in thumb reach, Stay on top. */
+		.confirm-actions {
+			flex-direction: column-reverse;
+		}
+
+		.confirm-actions .button {
+			min-height: 52px;
 		}
 	}
 </style>

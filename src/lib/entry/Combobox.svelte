@@ -190,8 +190,11 @@
 		background: var(--paper);
 	}
 
-	.box:focus-within {
-		border-color: var(--accent);
+	/* The text field inside has no outline of its own, so the whole box shows
+	   the same focus ring as every other field. */
+	.box:has(input:focus) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	.box.invalid {

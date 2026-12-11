@@ -43,6 +43,14 @@
 	--gap: 16px;
 }
 
+/* When Tab moves to a field, the page scrolls it clear of the sticky header
+   and save bar instead of under them. Their heights are measured live by
+   SessionHeader and FactForm. */
+html {
+	scroll-padding-top: calc(var(--header-height, 0px) + 16px);
+	scroll-padding-bottom: calc(var(--save-bar-height, 0px) + 16px);
+}
+
 body {
 	margin: 0;
 	background: var(--canvas);

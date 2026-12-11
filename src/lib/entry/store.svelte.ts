@@ -43,6 +43,10 @@ export class EntryStore {
 		return id;
 	}
 
+	// True while the fact form has a Kind picked: a fact is under way, so the
+	// header asks before changing the chapter. The form sets it.
+	factInProgress = $state(false);
+
 	// Prototype only: pretend the connection is down, to see the unsynced state.
 	offline = $state(false);
 
@@ -70,12 +74,6 @@ export class EntryStore {
 	setChapter(id: string) {
 		this.chapterId = id;
 		globalThis.localStorage?.setItem(POSITION_KEY, id);
-	}
-
-	stepChapter(direction: -1 | 1) {
-		const list = this.orderedChapters;
-		const next = list[list.findIndex((c) => c.id === this.chapterId) + direction];
-		if (next) this.setChapter(next.id);
 	}
 
 	chapterName(id: string) {

@@ -7,7 +7,7 @@
 	and clears everything else. Ctrl+Enter (Cmd+Enter on a Mac) saves.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import AddName from './AddName.svelte';
 	import EntityPicker from './EntityPicker.svelte';
 	import KindPicker from './KindPicker.svelte';
@@ -78,6 +78,40 @@
 			: null
 	);
 
+	// A picked Kind means a fact is under way: the header asks before changing
+	// the chapter. (The subject alone doesn't count, since it stays after a save.)
+	$effect(() => {
+		store.factInProgress = kindId !== null;
+		return () => (store.factInProgress = false);
+	});
+
+	// The save bar's height, shared as a CSS variable so a field reached with
+	// Tab scrolls clear of it (see scroll-padding in entry.css).
+	let saveBarHeight = $state(0);
+	$effect(() => {
+		const root = document.documentElement.style;
+		root.setProperty('--save-bar-height', `${saveBarHeight}px`);
+		return () => root.removeProperty('--save-bar-height');
+	});
+
+	// Puts keyboard focus on a field by its data-field name. The Kind field
+	// opens with its "Edit list" button, so aim past it at the Kind chips.
+	function focusField(name: string) {
+		const field = document.querySelector(`[data-field="${name}"]`);
+		const target =
+			(name === 'kind' ? field?.querySelector<HTMLElement>('button.kind') : null) ??
+			field?.querySelector<HTMLElement>(':is(input, textarea, select, button)');
+		target?.focus();
+	}
+
+	// Closes the New name type panel and puts focus back where it makes sense:
+	// the Name type list if one was picked, "+ New name type" if cancelled.
+	async function closeNameType(focusId: 'new-name-type' | 'add-name-type') {
+		addingNameType = false;
+		await tick(); // wait for the button to come back
+		document.getElementById(focusId)?.focus();
+	}
+
 	// A Kind change clears fields the new Kind doesn't use.
 	$effect(() => {
 		if (!kind?.needsRelatedEntity) aboutId = null;
@@ -127,10 +161,8 @@
 		attempted = true;
 		const first = Object.keys(validate())[0];
 		if (first) {
-			// Move focus to the first problem so it's seen and heard.
-			document
-				.querySelector<HTMLElement>(`[data-field="${first}"] :is(input, textarea, select, button)`)
-				?.focus();
+			// Move focus to the first problem so it's seen.
+			focusField(first);
 			return;
 		}
 
@@ -164,7 +196,7 @@
 		newNameTypeId = '';
 		tagIds = [];
 		// Back to the top: the next fact starts with its Kind.
-		document.querySelector<HTMLElement>('[data-field="kind"] button')?.focus();
+		focusField('kind');
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -355,6 +387,7 @@
 							{#if !addingNameType}
 								<button
 									type="button"
+									id="add-name-type"
 									class="button quiet add-name-type"
 									onclick={() => (addingNameType = true)}
 								>
@@ -372,13 +405,13 @@
 									existing={store.nameTypes}
 									onadd={(name) => {
 										newNameTypeId = store.addNameType(name).id;
-										addingNameType = false;
+										closeNameType('new-name-type');
 									}}
 									onuse={(id) => {
 										newNameTypeId = id;
-										addingNameType = false;
+										closeNameType('new-name-type');
 									}}
-									oncancel={() => (addingNameType = false)}
+									oncancel={() => closeNameType('add-name-type')}
 								/>
 							</div>
 						{/if}
@@ -418,7 +451,7 @@
 		{/if}
 	{/if}
 
-	<div class="save-bar">
+	<div class="save-bar" bind:clientHeight={saveBarHeight}>
 		<p class="visually-hidden" role="status">{savedMessage}</p>
 		<button type="submit" class="button primary save">
 			{leadId ? 'Save related fact' : 'Save fact'}

@@ -4,6 +4,7 @@
 	adds a new one for that type, and warns about names close to existing Kinds.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { nearMatches, normalizeName } from './similar';
 	import type { EntryStore } from './store.svelte';
 	import type { ValueType } from './types';
@@ -23,6 +24,8 @@
 	let newValueType = $state<ValueType>('none');
 	let newNeedsAbout = $state(false);
 	let nameInput = $state<HTMLInputElement>();
+	let addButton = $state<HTMLButtonElement>();
+	let chipsEl = $state<HTMLDivElement>();
 
 	const typeName = $derived(store.typeName(subjectTypeId));
 	const shown = $derived(store.kinds.filter((k) => store.kindFits(k, subjectTypeId)));
@@ -46,15 +49,25 @@
 
 	function add() {
 		if (!newName.trim() || exists) return;
-		value = store.addKind(newName, newValueType, newNeedsAbout, subjectTypeId).id;
-		cancel();
+		use(store.addKind(newName, newValueType, newNeedsAbout, subjectTypeId).id);
 	}
 
-	function cancel() {
+	// Picks a Kind from the Add Kind panel (new, or an existing one offered there).
+	function use(id: string) {
+		value = id;
+		close('picked');
+	}
+
+	// Closes the Add Kind panel and puts keyboard focus back in the Kind list:
+	// on the Kind just picked, or on "+ Add Kind" after Cancel.
+	async function close(focus: 'picked' | 'add') {
 		adding = false;
 		newName = '';
 		newValueType = 'none';
 		newNeedsAbout = false;
+		await tick(); // wait for the list to show again
+		if (focus === 'picked') chipsEl?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+		else addButton?.focus();
 	}
 </script>
 
@@ -81,7 +94,7 @@
 			{/each}
 		</div>
 	{:else}
-		<div class="chips">
+		<div class="chips" bind:this={chipsEl}>
 			{#each shown as kind (kind.id)}
 				<button
 					type="button"
@@ -94,7 +107,9 @@
 				</button>
 			{/each}
 			{#if !adding}
-				<button type="button" class="kind add" onclick={openAdd}>+ Add Kind</button>
+				<button type="button" class="kind add" bind:this={addButton} onclick={openAdd}>
+					+ Add Kind
+				</button>
 			{/if}
 		</div>
 		<!-- The picked Kind's description. Screen readers announce it on pick. -->
@@ -107,8 +122,20 @@
 </fieldset>
 
 {#if adding}
-	<!-- Enter in the name field adds the Kind instead of saving the fact. -->
-	<div class="add-kind" role="group" aria-label="Add a Kind">
+	<!-- Enter in the name field adds the Kind instead of saving the fact.
+	     Escape anywhere in the panel cancels it. -->
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<div
+		class="add-kind"
+		role="group"
+		aria-label="Add a Kind"
+		onkeydown={(e) => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				close('add');
+			}
+		}}
+	>
 		<div class="field">
 			<label class="label" for="new-kind">New Kind</label>
 			<input
@@ -130,14 +157,7 @@
 				{#if exists}
 					<p class="error">
 						“{exists.name}” already exists.
-						<button
-							type="button"
-							class="link"
-							onclick={() => {
-								value = exists.id;
-								cancel();
-							}}
-						>
+						<button type="button" class="link" onclick={() => use(exists.id)}>
 							Use it
 						</button>
 					</p>
@@ -146,14 +166,7 @@
 						Close to:
 						{#each near as k, i (k.id)}
 							{#if i > 0},
-							{/if}<button
-								type="button"
-								class="link"
-								onclick={() => {
-									value = k.id;
-									cancel();
-								}}
-							>
+							{/if}<button type="button" class="link" onclick={() => use(k.id)}>
 								{k.name}
 							</button>
 						{/each}
@@ -178,7 +191,7 @@
 		</div>
 
 		<div class="actions">
-			<button type="button" class="button" onclick={cancel}>Cancel</button>
+			<button type="button" class="button" onclick={() => close('add')}>Cancel</button>
 			<button
 				type="button"
 				class="button primary"
