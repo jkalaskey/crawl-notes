@@ -149,7 +149,7 @@
 			tagIds,
 			parentFactId: leadId
 		});
-		// When a Type change is saved, the entity takes its new type.
+		// When a Subject type change is saved, the entity takes its new type.
 		if (kind!.changesEntityType && subject) {
 			subject.typeId = newTypeId;
 			subject.subtypeId = newSubtypeId || null;

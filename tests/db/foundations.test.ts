@@ -113,7 +113,7 @@ describe('audit_log', () => {
 	});
 
 	it('records an action that adds one row and changes another as one group, in order', async () => {
-		// The shape of a merge or a Type change: one action, several steps,
+		// The shape of a merge or a Subject type change: one action, several steps,
 		// some of them new rows. Undo needs all of them, last to first.
 		const existing = await addThing('[Item L]');
 		let added = '';

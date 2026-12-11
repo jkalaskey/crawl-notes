@@ -73,7 +73,7 @@ export type Fact = {
 	kindId: string;
 	relatedEntityId: string | null;
 	relationshipTypeId: string | null;
-	newTypeId: string | null; // only for the Type change Kind
+	newTypeId: string | null; // only for the Subject type change Kind
 	newSubtypeId: string | null; // optional, with newTypeId
 	newName: string | null; // only for the New name Kind
 	newNameTypeId: string | null; // with newName

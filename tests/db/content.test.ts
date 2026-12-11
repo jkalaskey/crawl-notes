@@ -416,7 +416,7 @@ describe('deleting', () => {
 		const result = await asAdmin(async (tx) => {
 			const w = await world(tx);
 			const a = await entity(tx, w.seriesId, '[Character A]', w.a1, 'Character');
-			const change = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'Type change' });
+			const change = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'Subject type change' });
 			const reveal = (
 				await one(
 					tx,
@@ -671,12 +671,12 @@ describe('fact_issues', () => {
 		expect(issues).toEqual({ itemGained: [], description: ['kind_not_for_type'] });
 	});
 
-	it('flags a Type change with no type reveal, or one that doesn’t match', async () => {
+	it('flags a Subject type change with no type reveal, or one that doesn’t match', async () => {
 		const issues = await asAdmin(async (tx) => {
 			const w = await world(tx);
 			const a = await entity(tx, w.seriesId, '[Character A]', w.a1, 'Character');
-			const lonely = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'Type change' });
-			const mismatched = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'Type change' });
+			const lonely = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'Subject type change' });
+			const mismatched = await fact(tx, { entityId: a, chapterId: w.a2, kind: 'Subject type change' });
 			await tx.query(
 				`insert into public.entity_type_reveals (entity_id, entity_type_id, revealed_at_chapter_id, fact_id)
 				 values ($1, $2, $3, $4)`,

@@ -257,7 +257,7 @@ What sort of fact a fact is: Description, Stat, Item gained and so on. Each Kind
 | `value_required`          | Whether the value must be filled in                                                                                                        | Yes (default off)    |
 | `needs_related_entity`    | Shows the "About" picker: the item, stat, spell, or other entity the fact points at                                                        | Yes (default off)    |
 | `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                            | Yes (default off)    |
-| `changes_entity_type`     | Marks the "Type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
+| `changes_entity_type`     | Marks the "Subject type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
 | `adds_name`               | Marks the "New name" Kind, which also records a name. Found by this switch too                                                             | Yes (default off)    |
 | `text_template`           | A sentence template, such as `Status change: {value}`, so facts of this Kind don't need typing (see "Sentence templates" below)            | No                   |
 
@@ -342,7 +342,7 @@ An entity's type and sub-type over time. Fields: `entity_id`, `entity_type_id`, 
 
 - One type per entity per chapter (`entity_type_reveals_entity_chapter_key`), so "the newest" is never a tie.
 - The sub-type must belong to the row's type (`entity_type_reveals_subtype_fkey`), so a reveal can't pair Item with a Character sub-type.
-- `fact_id` links a reveal to the "Type change" fact that recorded it. Deleting that fact deletes the reveal with it. The first type, picked when you create an entity, has no fact.
+- `fact_id` links a reveal to the "Subject type change" fact that recorded it. Deleting that fact deletes the reveal with it. The first type, picked when you create an entity, has no fact.
 
 #### facts
 
@@ -392,7 +392,7 @@ Facts that need attention, one row per problem: `fact_id` and an `issue` code. I
 | `relationship_missing`      | The Kind needs a relationship type and there isn't one   |
 | `relationship_not_expected` | There's a relationship type the Kind doesn't use         |
 | `kind_not_for_type`         | The subject's newest type isn't one the Kind is for      |
-| `type_change_not_recorded`  | A "Type change" fact with no type reveal                 |
+| `type_change_not_recorded`  | A "Subject type change" fact with no type reveal                 |
 | `type_reveal_mismatch`      | Its type reveal is on another entity or chapter          |
 | `name_not_recorded`         | A "New name" fact with no name linked to it              |
 | `name_mismatch`             | Its name is on another entity or chapter                 |

@@ -154,7 +154,7 @@ export const kinds: Kind[] = [
 	}),
 	kind('Rule', 'How a spell, item, system or mechanic works'),
 	kind('Appears', 'Notable appearance, useful for "first seen"'),
-	kind('Type change', "The entity's type changes or is revealed. Also records the new type", {
+	kind('Subject type change', "The subject's type changes or is revealed. Also records the new type", {
 		changesEntityType: true
 	}),
 	kind('New name', 'A new name, nickname, or other name is revealed. Also records the name', {

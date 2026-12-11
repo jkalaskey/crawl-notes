@@ -72,7 +72,7 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
   - `value_required`: true/false.
   - `needs_related_entity`: true/false. Shows the "About" picker.
   - `needs_relationship_type`: true/false. Shows the relationship type picker. Requires `needs_related_entity`.
-  - `changes_entity_type`: true/false. Marks the one "Type change" Kind, so the app finds it by this switch and never by its name.
+  - `changes_entity_type`: true/false. Marks the one "Subject type change" Kind, so the app finds it by this switch and never by its name.
   - `adds_name`: true/false. Marks the one "New name" Kind, found the same way. A Kind can't have both switches on.
   - `text_template` (optional): a sentence such as `Status change: {value}`, with placeholders `{value}`, `{about}`, `{relationship}`, and `{change}` ("raises to", "lowers to", "stays at", or "is"). Facts of the Kind can then leave `body` empty. The sentence is built each time it's read, never saved, so readers only see names they've reached and renames update everywhere.
 - `kind_entity_types`: which Kinds apply to which subject entity types. Decides which Kinds the form offers. No rows for a Kind means it's offered for every type; adding rows narrows it. The starting list has none, so every Kind starts out available everywhere.
@@ -101,11 +101,11 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
 
 ### Changing an entity's type
 
-Logging a **Type change** fact also adds an `entity_type_reveals` row at the same chapter, in one save. Justin enters it once, so the fact and the type record can't disagree. A change of sub-type alone (same type, new sub-type) is also a Type change. In the authoring form, the Kinds menu follows the entity's newest type.
+Logging a **Subject type change** fact also adds an `entity_type_reveals` row at the same chapter, in one save. Justin enters it once, so the fact and the type record can't disagree. A change of sub-type alone (same type, new sub-type) is also a Subject type change. In the authoring form, the Kinds menu follows the entity's newest type.
 
 ### Adding a name
 
-Logging a **New name** fact also adds an `entity_names` row at the same chapter, in one save, the same way a Type change records a type. The form asks for the name and its name type (Name, Nickname, or a new one added inline). Deleting the fact deletes the name with it. The first name, given when a subject is created, is a main name and has no fact.
+Logging a **New name** fact also adds an `entity_names` row at the same chapter, in one save, the same way a Subject type change records a type. The form asks for the name and its name type (Name, Nickname, or a new one added inline). Deleting the fact deletes the name with it. The first name, given when a subject is created, is a main name and has no fact.
 
 ### Merging
 
@@ -162,7 +162,7 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 | Achievement earned  | Earns an achievement or title                                                                         | No            | Achievement/Title |
 | Rule                | How a spell, item, system or mechanic works                                                           | No            | No                |
 | Appears             | Notable appearance, useful for "first seen"                                                           | No            | No                |
-| Type change         | The entity's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No            | No                |
+| Subject type change | The subject's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No            | No                |
 | New name            | A new name, nickname, or other name is revealed. Also records the name (see "Adding a name")          | No            | No                |
 
 **Name types:** Name (main name), Nickname.
@@ -191,7 +191,7 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - A sticky session header with the current book and chapter, set once and inherited by every fact. It remembers the last book and chapter, saved with Justin's account so phone and desktop agree, and he never sets them again until he moves on. It also shows whether the current book is released.
 - Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type, then an optional sub-type if the type has any).
 - Which Kinds apply to a type can be changed from the Kind picker ("Edit list"). New Kinds can be added inline with a duplicate check, and apply to the subject's type.
-- Conditional fields: Value and About appear only when the Kind needs them. The Type change Kind adds New type and an optional New sub-type; the New name Kind adds Name and Name type (with "+ New name type").
+- Conditional fields: Value and About appear only when the Kind needs them. The Subject type change Kind adds New type and an optional New sub-type; the New name Kind adds Name and Name type (with "+ New name type").
 - Sentence templates: when the Kind has a `text_template`, the fact text is optional. The form shows a live preview of the sentence it will make ("Status change: Unconscious", "Stat: Dexterity raises to 10") and still lets Justin type his own text instead.
 - Grouped facts: a way to log facts that happen at the same time because of one action under a lead fact (for example, an "add a related fact" action on a saved fact). Grouped facts inherit the lead's chapter and can be about other entities. The "This chapter" list shows them under their lead.
 - Fact tags (with a duplicate check).
