@@ -216,6 +216,10 @@ Reference mockup (desktop): the design canvas "DCC companion — fact entry tool
 5. **Book 1 pilot:** Justin logs Book 1. Collect friction points and revise the schema and UI before continuing.
 6. **Backups:** a scheduled export (SQL and CSV) to a place Justin controls.
 7. **Reader prototype (web):** position picker, entity card, growing bio, relationships, stat chart, all gated. Justin designs these screens himself. No reader UI code until he approves his design.
+   - **Layouts by entity type.** Each entity type gets the layout that suits it. A Character opens as a character sheet in the style of a classic tabletop RPG sheet: a header (name, level, race, class, and status), stats, equipment, spells and skills, achievements and titles, allies and groups, and personality and backstory. Other types get their own layouts (for example, a smaller card for Items), and types without one get the plain fact list. Which layout a type uses is set in the data, not in code.
+   - **Sheet sections come from Kind settings.** Each Kind gets a setting that says which sheet section it feeds and whether the section shows the latest value (Level, Stat) or a running list (Item gained minus Item lost). The app never finds a section's facts by Kind name. This setting is a Phase 7 migration, added once the design shows which sections exist.
+   - **No empty slots.** A section, field, or stat box appears only once a visible fact fills it. A blank "Class" field would tell a reader a class is coming.
+   - **Original look.** The sheet borrows the genre, not any published game's sheet layout or art.
 8. **Native app decision:** based on the prototype, decide between a native app and an installable web app.
 
 ## Open decisions
