@@ -189,9 +189,11 @@ export type Database = {
 				Row: {
 					created_at: string;
 					entity_id: string;
+					fact_id: string | null;
 					id: string;
 					is_display_name: boolean;
 					name: string;
+					name_type_id: string;
 					revealed_at_chapter_id: string;
 					updated_at: string;
 				};
@@ -199,18 +201,22 @@ export type Database = {
 				Insert: {
 					created_at?: string;
 					entity_id: string;
+					fact_id?: string | null;
 					id?: string;
 					is_display_name?: boolean;
 					name: string;
+					name_type_id: string;
 					revealed_at_chapter_id: string;
 					updated_at?: string;
 				};
 				Update: {
 					created_at?: string;
 					entity_id?: string;
+					fact_id?: string | null;
 					id?: string;
 					is_display_name?: boolean;
 					name?: string;
+					name_type_id?: string;
 					revealed_at_chapter_id?: string;
 					updated_at?: string;
 				};
@@ -220,6 +226,34 @@ export type Database = {
 						columns: ['entity_id'];
 						isOneToOne: false;
 						referencedRelation: 'entities';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entity_names_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: true;
+						referencedRelation: 'fact_issues';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'entity_names_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: true;
+						referencedRelation: 'fact_texts';
+						referencedColumns: ['fact_id'];
+					},
+					{
+						foreignKeyName: 'entity_names_fact_id_fkey';
+						columns: ['fact_id'];
+						isOneToOne: true;
+						referencedRelation: 'facts';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entity_names_name_type_id_fkey';
+						columns: ['name_type_id'];
+						isOneToOne: false;
+						referencedRelation: 'name_types';
 						referencedColumns: ['id'];
 					},
 					{
@@ -666,6 +700,7 @@ export type Database = {
 			};
 			kinds: {
 				Row: {
+					adds_name: boolean;
 					changes_entity_type: boolean;
 					created_at: string;
 					description: string | null;
@@ -680,6 +715,7 @@ export type Database = {
 				};
 				ComputedFields: never;
 				Insert: {
+					adds_name?: boolean;
 					changes_entity_type?: boolean;
 					created_at?: string;
 					description?: string | null;
@@ -693,6 +729,7 @@ export type Database = {
 					value_type?: string;
 				};
 				Update: {
+					adds_name?: boolean;
 					changes_entity_type?: boolean;
 					created_at?: string;
 					description?: string | null;
@@ -704,6 +741,34 @@ export type Database = {
 					updated_at?: string;
 					value_required?: boolean;
 					value_type?: string;
+				};
+				Relationships: [];
+			};
+			name_types: {
+				Row: {
+					created_at: string;
+					description: string | null;
+					id: string;
+					is_main_name: boolean;
+					name: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					is_main_name?: boolean;
+					name: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					description?: string | null;
+					id?: string;
+					is_main_name?: boolean;
+					name?: string;
+					updated_at?: string;
 				};
 				Relationships: [];
 			};
@@ -870,6 +935,17 @@ export type Database = {
 					text: string;
 					value_number: number;
 					value_text: string;
+				}[];
+			};
+			reader_names: {
+				Args: { at_chapter: string; side_books_read?: string[] };
+				Returns: {
+					chapter_id: string;
+					chapter_position: number;
+					entity_id: string;
+					is_main_name: boolean;
+					name: string;
+					name_type_name: string;
 				}[];
 			};
 			reader_search: {
