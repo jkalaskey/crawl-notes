@@ -145,25 +145,28 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 
 **Kinds** (definitions keep entries consistent over months; refine them during the pilot):
 
-| Kind                | Meaning                                                                                               | Value?        | About?            |
-| ------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ----------------- |
-| Description         | What it is or looks like, how it works                                                                | No            | No                |
-| Backstory           | History from before the story's present, or revealed past                                             | No            | No                |
-| Trait               | Personality, habit or behavior                                                                        | No            | No                |
-| Status change       | Dies, transforms, is destroyed, is promoted and so on                                                 | Optional text | No                |
-| Stat                | A stat's value at this point                                                                          | Number        | Stat              |
-| Level               | Overall level at this point                                                                           | Number        | No                |
-| Ability gained      | Gains a spell or skill                                                                                | No            | Spell/Skill       |
-| Ability level       | A spell's or skill's level at this point                                                              | Number        | Spell/Skill       |
-| Item gained         | Acquires an item                                                                                      | No            | Item              |
-| Item lost           | Loses, uses up or gives away an item                                                                  | No            | Item              |
-| Relationship starts | A relationship or membership begins                                                                   | No            | Any + type        |
-| Relationship ends   | A relationship or membership ends                                                                     | No            | Any + type        |
-| Achievement earned  | Earns an achievement or title                                                                         | No            | Achievement/Title |
-| Rule                | How a spell, item, system or mechanic works                                                           | No            | No                |
-| Appears             | Notable appearance, useful for "first seen"                                                           | No            | No                |
+| Kind                | Meaning                                                                                                | Value?        | About?            |
+| ------------------- | ------------------------------------------------------------------------------------------------------ | ------------- | ----------------- |
+| Description         | What it is or looks like, how it works                                                                 | No            | No                |
+| Backstory           | History from before the story's present, or revealed past                                              | No            | No                |
+| Trait               | Personality, habit or behavior                                                                         | No            | No                |
+| Status change       | Dies, transforms, is destroyed, is promoted and so on. Class and race changes use their own Kinds      | Optional text | No                |
+| Stat                | A stat's value at this point                                                                           | Number        | Stat              |
+| Level               | Overall level at this point                                                                            | Number        | No                |
+| Race                | The race at this point. A newer Race fact replaces the old one                                         | No            | Race              |
+| Class gained        | Gains a class. A character can have more than one                                                      | No            | Class             |
+| Class lost          | Loses a class. For a class change, log Class lost and Class gained together (grouped)                  | No            | Class             |
+| Ability gained      | Gains a spell or skill                                                                                 | No            | Spell/Skill       |
+| Ability level       | A spell's or skill's level at this point                                                               | Number        | Spell/Skill       |
+| Item gained         | Acquires an item                                                                                       | No            | Item              |
+| Item lost           | Loses, uses up or gives away an item                                                                   | No            | Item              |
+| Relationship starts | A relationship or membership begins                                                                    | No            | Any + type        |
+| Relationship ends   | A relationship or membership ends                                                                      | No            | Any + type        |
+| Achievement earned  | Earns an achievement or title                                                                          | No            | Achievement/Title |
+| Rule                | How a spell, item, system or mechanic works                                                            | No            | No                |
+| Appears             | Notable appearance, useful for "first seen"                                                            | No            | No                |
 | Subject type change | The subject's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No            | No                |
-| New name            | A new name, nickname, or other name is revealed. Also records the name (see "Adding a name")          | No            | No                |
+| New name            | A new name, nickname, or other name is revealed. Also records the name (see "Adding a name")           | No            | No                |
 
 **Name types:** Name (main name), Nickname.
 

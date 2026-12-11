@@ -99,10 +99,14 @@ export const kinds: Kind[] = [
 	kind('Description', 'What it is or looks like, how it works'),
 	kind('Backstory', "History from before the story's present, or revealed past"),
 	kind('Trait', 'Personality, habit or behavior'),
-	kind('Status change', 'Dies, transforms, is destroyed, is promoted and so on', {
-		valueType: 'text',
-		textTemplate: 'Status change: {value}'
-	}),
+	kind(
+		'Status change',
+		'Dies, transforms, is destroyed, is promoted and so on. Class and race changes use their own Kinds',
+		{
+			valueType: 'text',
+			textTemplate: 'Status change: {value}'
+		}
+	),
 	kind('Stat', "A stat's value at this point", {
 		valueType: 'number',
 		valueRequired: true,
@@ -115,6 +119,25 @@ export const kinds: Kind[] = [
 		valueRequired: true,
 		textTemplate: 'Level {change} {value}'
 	}),
+	kind('Race', 'The race at this point. A newer Race fact replaces the old one', {
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Race')],
+		textTemplate: 'Race: {about}'
+	}),
+	kind('Class gained', 'Gains a class. A character can have more than one', {
+		needsRelatedEntity: true,
+		aboutTypeIds: [t('Class')],
+		textTemplate: 'Class gained: {about}'
+	}),
+	kind(
+		'Class lost',
+		'Loses a class. For a class change, log Class lost and Class gained together',
+		{
+			needsRelatedEntity: true,
+			aboutTypeIds: [t('Class')],
+			textTemplate: 'Class lost: {about}'
+		}
+	),
 	kind('Ability gained', 'Gains a spell or skill', {
 		needsRelatedEntity: true,
 		aboutTypeIds: [t('Spell'), t('Skill')],
@@ -154,9 +177,13 @@ export const kinds: Kind[] = [
 	}),
 	kind('Rule', 'How a spell, item, system or mechanic works'),
 	kind('Appears', 'Notable appearance, useful for "first seen"'),
-	kind('Subject type change', "The subject's type changes or is revealed. Also records the new type", {
-		changesEntityType: true
-	}),
+	kind(
+		'Subject type change',
+		"The subject's type changes or is revealed. Also records the new type",
+		{
+			changesEntityType: true
+		}
+	),
 	kind('New name', 'A new name, nickname, or other name is revealed. Also records the name', {
 		addsName: true
 	})

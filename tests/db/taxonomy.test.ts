@@ -286,9 +286,9 @@ describe('starting list', () => {
 			entity_types: 25,
 			entity_subtypes: 16,
 			name_types: 2,
-			kinds: 17,
+			kinds: 20,
 			relationship_types: 8,
-			about_links: 9,
+			about_links: 12,
 			subject_links: 0,
 			tags: 0
 		});
@@ -387,6 +387,6 @@ describe('access', () => {
 			adminId,
 			async (tx) => (await tx.query('select * from public.kinds')).rows
 		);
-		expect(rows).toHaveLength(17);
+		expect(rows).toHaveLength(20);
 	});
 });
