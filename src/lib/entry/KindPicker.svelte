@@ -26,6 +26,7 @@
 
 	const typeName = $derived(store.typeName(subjectTypeId));
 	const shown = $derived(store.kinds.filter((k) => store.kindFits(k, subjectTypeId)));
+	const picked = $derived(store.kind(value));
 
 	// A Kind that doesn't apply to a new subject's type is unpicked.
 	$effect(() => {
@@ -94,6 +95,12 @@
 			{/each}
 			{#if !adding}
 				<button type="button" class="kind add" onclick={openAdd}>+ Add Kind</button>
+			{/if}
+		</div>
+		<!-- The picked Kind's description. Screen readers announce it on pick. -->
+		<div class="kind-description" aria-live="polite">
+			{#if picked?.description}
+				<p class="hint">{picked.description}</p>
 			{/if}
 		</div>
 	{/if}
@@ -233,6 +240,16 @@
 		border-color: var(--ink);
 		background: var(--ink);
 		color: #fff;
+	}
+
+	/* The box stays when nothing is picked (so screen readers hear the change),
+	   so it cancels the fieldset's gap and the text brings its own spacing. */
+	.kind-description {
+		margin-top: -8px;
+	}
+
+	.kind-description p {
+		margin: 8px 0 0;
 	}
 
 	.editing-title {
