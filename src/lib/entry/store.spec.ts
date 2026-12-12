@@ -44,3 +44,21 @@ describe('fact draft', () => {
 		expect(store.factDraft.aboutId).toBeNull();
 	});
 });
+
+// The pickers list subjects in this order, and only show the first few.
+describe('recent subjects', () => {
+	const ids = (store: EntryStore) => store.recentEntities.map((e) => e.id);
+
+	it('puts a new subject first', () => {
+		const store = new EntryStore();
+		const { id } = store.addEntity('[Item C]', store.entityTypes[0].id);
+		expect(ids(store)[0]).toBe(id);
+	});
+
+	it("puts a saved fact's subject first, then its About, and keeps every subject once", () => {
+		const store = new EntryStore();
+		store.saveFact({ ...store.facts[0], entityId: 'e7', relatedEntityId: 'e3' });
+		expect(ids(store).slice(0, 2)).toEqual(['e7', 'e3']);
+		expect([...ids(store)].sort()).toEqual(store.entities.map((e) => e.id).sort());
+	});
+});

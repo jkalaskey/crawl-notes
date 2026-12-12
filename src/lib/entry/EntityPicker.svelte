@@ -1,6 +1,7 @@
 <!--
 	Picks one entity: the Subject, or the About entity.
-	Type a name to find one. If it doesn't exist, pick "+ Create" and then
+	Before typing, it lists the most recently used ones, and says how many more
+	there are. Type a name to search them all. If it doesn't exist, pick "+ Create" and then
 	its type, without leaving the form. If the type has sub-types, one more
 	list offers them, with "No sub-type" first. Close spellings show as
 	"Did you mean…?" so the same thing isn't created twice.
@@ -32,6 +33,9 @@
 		describedby
 	}: Props = $props();
 
+	// How many to list before anything is typed.
+	const SHORT_LIST = 8;
+
 	let query = $state('');
 	// Set while choosing a type for a new entity: the name being created.
 	let creating = $state<string | null>(null);
@@ -50,7 +54,7 @@
 	});
 
 	const candidates = $derived(
-		store.entities.filter(
+		store.recentEntities.filter(
 			(e) =>
 				e.id !== excludeId && (allowedTypeIds.length === 0 || allowedTypeIds.includes(e.typeId))
 		)
@@ -71,7 +75,7 @@
 		}
 
 		const q = normalizeName(query);
-		if (!q) return candidates.slice(0, 8).map(asOption);
+		if (!q) return candidates.slice(0, SHORT_LIST).map(asOption);
 
 		const matches = candidates.filter((e) => normalizeName(e.name).includes(q));
 		const near = nearMatches(query, candidates).filter((e) => !matches.includes(e));
@@ -88,6 +92,13 @@
 				? []
 				: [{ id: 'create', label: `+ Create “${query.trim()}”`, tone: 'create' as const }])
 		];
+	});
+
+	// "3 more. Type to search.", only while the short list leaves some out.
+	const note = $derived.by(() => {
+		const hidden = candidates.length - SHORT_LIST;
+		if (creating !== null || normalizeName(query) || hidden <= 0) return undefined;
+		return `${hidden} more. Type to search.`;
 	});
 
 	function asOption(e: {
@@ -146,6 +157,7 @@
 		: creatingTypeId !== null
 			? `Pick a sub-type for “${creating}”`
 			: `Pick a type for “${creating}”`}
+	{note}
 >
 	{#snippet chips()}
 		{#if picked}

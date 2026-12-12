@@ -59,6 +59,11 @@ export class EntryStore {
 	tags = $state<Tag[]>([...mock.tags]);
 	facts = $state<Fact[]>([...mock.facts]);
 
+	// Every subject's id, least recently used first. Being created or being in
+	// a saved fact (as its subject or its About) moves a subject to the end.
+	// Phase 3b: work this out from when facts and subjects were created.
+	private useOrder = $state<string[]>([]);
+
 	chapterId = $state(mock.chapters.find((c) => c.id === 'b1-c4')!.id);
 
 	// What's typed in the Log facts and New subject forms so far.
@@ -98,6 +103,25 @@ export class EntryStore {
 	constructor() {
 		const saved = globalThis.localStorage?.getItem(POSITION_KEY);
 		if (saved && this.chapters.some((c) => c.id === saved)) this.chapterId = saved;
+		for (const entity of this.entities) this.markUsed(entity.id);
+		for (const fact of this.facts) this.markFactUsed(fact);
+	}
+
+	private markUsed(id: string) {
+		this.useOrder = [...this.useOrder.filter((other) => other !== id), id];
+	}
+
+	// The subject goes last, so it ends up ahead of the About.
+	private markFactUsed(fact: Fact) {
+		if (fact.relatedEntityId) this.markUsed(fact.relatedEntityId);
+		this.markUsed(fact.entityId);
+	}
+
+	// All subjects, most recently used first. The pickers list them this way.
+	get recentEntities() {
+		return [...this.entities].sort(
+			(a, b) => this.useOrder.indexOf(b.id) - this.useOrder.indexOf(a.id)
+		);
 	}
 
 	get chapter() {
@@ -323,6 +347,7 @@ export class EntryStore {
 			notes: details.notes?.trim() || undefined
 		};
 		this.entities.push(entity);
+		this.markUsed(entity.id);
 		return entity;
 	}
 
@@ -389,6 +414,7 @@ export class EntryStore {
 			sync: 'saving'
 		};
 		this.facts.push(fact);
+		this.markFactUsed(fact);
 		for (const id of fact.tagIds) {
 			const tag = this.tags.find((t) => t.id === id);
 			if (tag) tag.uses++;

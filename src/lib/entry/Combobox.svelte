@@ -19,7 +19,7 @@
 </script>
 
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 
 	type Props = {
 		id: string;
@@ -30,6 +30,7 @@
 		onpick: (option: Option) => boolean | void;
 		placeholder?: string;
 		heading?: string; // shown above the list, like "Pick a type for…"
+		note?: string; // shown with the list, like "3 more. Type to search."
 		invalid?: boolean;
 		describedby?: string;
 		chips?: Snippet; // already-picked values, shown before the text field
@@ -46,6 +47,7 @@
 		onpick,
 		placeholder = '',
 		heading,
+		note,
 		invalid = false,
 		describedby,
 		chips,
@@ -56,6 +58,7 @@
 	let open = $state(false);
 	let active = $state(0);
 	let root: HTMLDivElement;
+	let listEl = $state<HTMLUListElement>();
 
 	const listId = $derived(`${id}-list`);
 	// Keep the highlighted option inside the list when the list changes.
@@ -69,14 +72,23 @@
 		inputEl?.focus();
 	}
 
+	// Scrolls the list so the option the arrow keys landed on is in view.
+	// `tick` waits for the page to show the new highlight first.
+	async function showActive() {
+		await tick();
+		listEl?.children[activeIndex]?.scrollIntoView({ block: 'nearest' });
+	}
+
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key === 'ArrowDown') {
 			event.preventDefault();
 			open = true;
 			active = Math.min(activeIndex + 1, options.length - 1);
+			showActive();
 		} else if (event.key === 'ArrowUp') {
 			event.preventDefault();
 			active = Math.max(activeIndex - 1, 0);
+			showActive();
 		} else if (event.key === 'Enter' && showList && options[activeIndex]) {
 			// Ctrl/Cmd+Enter is "save the fact", so leave it alone.
 			if (event.ctrlKey || event.metaKey) return;
@@ -134,7 +146,7 @@
 	{#if showList}
 		<div class="popup">
 			{#if heading}<p class="heading">{heading}</p>{/if}
-			<ul id={listId} role="listbox" aria-label={heading ?? label}>
+			<ul bind:this={listEl} id={listId} role="listbox" aria-label={heading ?? label}>
 				{#each options as option, i (option.id)}
 					<!-- Options are picked with the mouse or the keys above; focus stays in the text field. -->
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -152,6 +164,10 @@
 					</li>
 				{/each}
 			</ul>
+			{#if note}
+				<!-- Clicking the note keeps focus in the text field, so the list stays open. -->
+				<p class="note" role="presentation" onmousedown={(e) => e.preventDefault()}>{note}</p>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -210,7 +226,10 @@
 		background: transparent;
 	}
 
+	/* The list scrolls inside the popup; the heading and note stay in view. */
 	.popup {
+		display: flex;
+		flex-direction: column;
 		position: absolute;
 		top: 100%;
 		left: 0;
@@ -222,7 +241,6 @@
 		background: var(--paper);
 		box-shadow: 0 8px 24px rgb(21 23 28 / 0.12);
 		max-height: 320px;
-		overflow-y: auto;
 	}
 
 	.heading {
@@ -232,10 +250,20 @@
 		color: var(--ink-soft);
 	}
 
+	.note {
+		margin: 0;
+		padding: 10px 12px;
+		border-top: 1px solid var(--line);
+		font-size: var(--text-sm);
+		color: var(--ink-soft);
+	}
+
 	ul {
 		list-style: none;
 		margin: 0;
 		padding: 4px 0;
+		min-height: 0; /* lets the list shrink and scroll */
+		overflow-y: auto;
 	}
 
 	li {
@@ -294,6 +322,13 @@
 			border: none;
 			box-shadow: none;
 			max-height: none;
+		}
+
+		/* Above the list here: below it, the phone's keyboard could cover it. */
+		.note {
+			order: -1;
+			border-top: none;
+			padding-bottom: 4px;
 		}
 	}
 </style>

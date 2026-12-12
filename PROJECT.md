@@ -193,13 +193,13 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 
 - The current book and chapter at the top of the entry form, above the subject, and of the New subject screen, set once and inherited by every fact. It remembers the last book and chapter, saved with Justin's account so phone and desktop agree, and he never sets them again until he moves on. It also shows whether the current book is released.
 - Adding chapters while reading: on a book's last chapter, a "+ Chapter N" button adds the next numbered chapter and moves to it. The chapter picker can also add a chapter with any label ("Interlude 2"). New chapters go at the end of the book; inserting one earlier belongs to the cleanup tools. The picker can remove a book's last chapter while nothing points at it, to undo adding one by mistake.
-- Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type, then an optional sub-type if the type has any).
+- Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type, then an optional sub-type if the type has any). Before anything is typed, the list shows the 8 most recently used subjects and how many more there are ("3 more. Type to search.").
 - Which Kinds apply to a type can be changed from the Kind picker ("Edit list"). New Kinds can be added inline with a duplicate check, and apply to the subject's type.
 - Conditional fields: Value and About appear only when the Kind needs them. The Subject type change Kind adds New type and an optional New sub-type; the New name Kind adds Name and Name type (with "+ New name type").
 - Sentence templates: when the Kind has a `text_template`, the fact text is optional. The form shows a live preview of the sentence it will make ("Status change: Unconscious", "Stat: Dexterity raises to 10") and still lets Justin type his own text instead.
 - Grouped facts: a way to log facts that happen at the same time because of one action under a lead fact (for example, an "add a related fact" action on a saved fact). Grouped facts inherit the lead's chapter and can be about other entities. The "This chapter" list shows them under their lead.
 - Fact tags (with a duplicate check).
-- No helper text on the form: labels, errors, duplicate warnings, and the template preview only.
+- No helper text on the form: labels, errors, duplicate warnings, the template preview, and the Subject and About lists' "3 more" line only.
 - A "This chapter" list of logged facts with possible-duplicate flags.
 - Phone-first: the save button within thumb reach, typeahead opens as a full-screen sheet on phones, 44px targets.
 - Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required.
