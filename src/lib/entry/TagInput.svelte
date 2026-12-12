@@ -7,7 +7,9 @@
 	import { nearMatches, normalizeName } from './similar';
 	import type { EntryStore } from './store.svelte';
 
-	let { store, value = $bindable([]) }: { store: EntryStore; value: string[] } = $props();
+	type Props = { store: EntryStore; id: string; value: string[] };
+
+	let { store, id, value = $bindable([]) }: Props = $props();
 
 	let query = $state('');
 
@@ -51,7 +53,7 @@
 	}
 </script>
 
-<Combobox id="tags" label="Tags" optional bind:query {options} {onpick} placeholder="Add a tag">
+<Combobox {id} label="Tags" optional bind:query {options} {onpick} placeholder="Add a tag">
 	{#snippet chips()}
 		{#each value as id (id)}
 			{@const tag = store.tags.find((t) => t.id === id)}

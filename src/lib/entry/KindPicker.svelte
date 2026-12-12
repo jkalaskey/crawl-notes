@@ -3,21 +3,45 @@
 	shown. The Kinds are one Tab stop; the arrow keys move between them.
 	"Edit list" changes which Kinds apply to that type. "+ Add Kind"
 	adds a new one for that type, and warns about names close to existing Kinds.
+
+	For a saved fact (`keepId`), only its Kind shows until "Change" is pressed:
+	most edits are to the text, and the full list would push it off a phone's
+	screen.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { nearMatches, normalizeName } from './similar';
 	import type { EntryStore } from './store.svelte';
-	import type { ValueType } from './types';
+	import type { Kind, ValueType } from './types';
 
 	type Props = {
 		store: EntryStore;
 		value: string | null;
 		subjectTypeId: string;
+		keepId?: string | null; // always offered: the Kind of the fact being edited
 		invalid?: boolean;
 	};
 
-	let { store, value = $bindable(), subjectTypeId, invalid = false }: Props = $props();
+	let {
+		store,
+		value = $bindable(),
+		subjectTypeId,
+		keepId = null,
+		invalid = false
+	}: Props = $props();
+
+	const uid = $props.id(); // unique, so two pickers can share a page
+	const offered = (kind: Kind) => kind.id === keepId || store.kindFits(kind, subjectTypeId);
+
+	// Only matters for a saved fact: whether "Change" has been pressed.
+	let opened = $state(false);
+	const collapsed = $derived(!opened && keepId !== null && value === keepId);
+
+	async function expand() {
+		opened = true;
+		await tick(); // wait for the list to show
+		chipsEl?.querySelector<HTMLElement>('input:checked')?.focus();
+	}
 
 	let editing = $state(false);
 	let adding = $state(false);
@@ -32,13 +56,13 @@
 	let unpickId: string | null = null;
 
 	const typeName = $derived(store.typeName(subjectTypeId));
-	const shown = $derived(store.kinds.filter((k) => store.kindFits(k, subjectTypeId)));
+	const shown = $derived(store.kinds.filter(offered));
 	const picked = $derived(store.kind(value));
 
 	// A Kind that doesn't apply to a new subject's type is unpicked.
 	$effect(() => {
 		const picked = store.kind(value);
-		if (picked && !store.kindFits(picked, subjectTypeId)) value = null;
+		if (picked && !offered(picked)) value = null;
 	});
 
 	const exists = $derived(
@@ -78,12 +102,18 @@
 <fieldset class="kinds" class:invalid aria-describedby="kind-error">
 	<div class="legend-row">
 		<legend class="label">Kind</legend>
-		<button type="button" class="button quiet small" onclick={() => (editing = !editing)}>
-			{editing ? 'Done' : 'Edit list'}
-		</button>
+		{#if collapsed}
+			<button type="button" class="button quiet small" onclick={expand}>Change</button>
+		{:else}
+			<button type="button" class="button quiet small" onclick={() => (editing = !editing)}>
+				{editing ? 'Done' : 'Edit list'}
+			</button>
+		{/if}
 	</div>
 
-	{#if editing}
+	{#if collapsed}
+		<p class="current">{picked?.name}</p>
+	{:else if editing}
 		<p class="editing-title">Kinds for {typeName}</p>
 		<div class="chips">
 			{#each store.kinds as kind (kind.id)}
@@ -111,7 +141,7 @@
 				>
 					<input
 						type="radio"
-						name="kind"
+						name={`${uid}-kind`}
 						value={kind.id}
 						bind:group={value}
 						onclick={() => {
@@ -158,14 +188,14 @@
 		}}
 	>
 		<div class="field">
-			<label class="label" for="new-kind">New Kind</label>
+			<label class="label" for={`${uid}-new`}>New Kind</label>
 			<input
-				id="new-kind"
+				id={`${uid}-new`}
 				class="input"
 				bind:this={nameInput}
 				bind:value={newName}
 				aria-invalid={!!exists}
-				aria-describedby="new-kind-check"
+				aria-describedby={`${uid}-new-check`}
 				autocomplete="off"
 				onkeydown={(e) => {
 					if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
@@ -174,7 +204,7 @@
 					}
 				}}
 			/>
-			<div id="new-kind-check" aria-live="polite">
+			<div id={`${uid}-new-check`} aria-live="polite">
 				{#if exists}
 					<p class="error">
 						“{exists.name}” already exists.
@@ -196,8 +226,8 @@
 
 		<div class="row">
 			<div class="field">
-				<label class="label" for="new-kind-value">Value field</label>
-				<select id="new-kind-value" class="input" bind:value={newValueType}>
+				<label class="label" for={`${uid}-new-value`}>Value field</label>
+				<select id={`${uid}-new-value`} class="input" bind:value={newValueType}>
 					<option value="none">None</option>
 					<option value="number">Number</option>
 					<option value="text">Text</option>
@@ -245,6 +275,10 @@
 	legend {
 		float: left; /* lets the legend sit in a flex row */
 		padding: 0;
+	}
+
+	.current {
+		margin: -6px 0 0;
 	}
 
 	.small {

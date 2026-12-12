@@ -1,5 +1,5 @@
-// Placeholder data for the tests. The app never uses it: its data comes from
-// Supabase (remote.ts).
+// Placeholder data for the tests and the cleanup prototype. The real screens
+// never use it: their data comes from Supabase (remote.ts).
 //
 // Books, chapters, entities and facts are fictional placeholders (CLAUDE.md,
 // hard rule 2). Entity types, Kinds and relationship types copy the starting

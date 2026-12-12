@@ -1,6 +1,6 @@
 <!--
-	Asks before a switch that would change a half-filled fact: another chapter
-	(ChapterBar.svelte) or another subject (the New subject screen).
+	Asks before something a stray tap shouldn't do: switching the chapter or
+	subject of a half-filled fact, discarding edits, or deleting a fact.
 	Staying is the safe choice: it has focus when the dialog opens, and
 	Escape stays too. The text between the tags is the question's details.
 
@@ -11,9 +11,9 @@
 
 	type Props = {
 		title: string;
-		switchLabel: string;
+		switchLabel?: string; // left out: there's only one button, to close it
 		stayLabel: string;
-		onswitch: () => void;
+		onswitch?: () => void;
 		onclose?: () => void; // runs after either choice
 		children: Snippet;
 	};
@@ -31,7 +31,7 @@
 	}
 
 	function confirmSwitch() {
-		onswitch();
+		onswitch?.();
 		dialog.close();
 	}
 </script>
@@ -40,7 +40,9 @@
 	<h2 id={`${id}-title`}>{title}</h2>
 	<div class="details">{@render children()}</div>
 	<div class="actions">
-		<button type="button" class="button" onclick={confirmSwitch}>{switchLabel}</button>
+		{#if switchLabel}
+			<button type="button" class="button" onclick={confirmSwitch}>{switchLabel}</button>
+		{/if}
 		<button
 			type="button"
 			class="button primary"

@@ -7,12 +7,16 @@
 	import { page } from '$app/state';
 	import { getEntryStore } from './store.svelte';
 
+	// PROTOTYPE: true on the cleanup screens until they're connected.
+	let { prototype = false }: { prototype?: boolean } = $props();
+
 	const store = getEntryStore();
 
-	const screens = [
+	const screens = $derived([
 		{ href: '/entry', label: 'Log facts' },
-		{ href: '/subjects/new', label: 'New subject' }
-	];
+		{ href: '/subjects/new', label: 'New subject' },
+		...(prototype ? [{ href: '/search', label: 'Search' }] : [])
+	]);
 
 	// The header's height, shared as a CSS variable so a field reached with
 	// Tab scrolls clear of it (see scroll-padding in entry.css).
@@ -44,7 +48,9 @@
 
 		<div class="status">
 			<span class="sync" class:pending={store.unsyncedCount > 0} role="status">
-				{#if store.unsyncedCount > 0}
+				{#if prototype}
+					Placeholder data · nothing is saved
+				{:else if store.unsyncedCount > 0}
 					<span class="dot" aria-hidden="true"></span>
 					{store.unsyncedCount} not synced{store.queue.waiting === 'offline' ? ' · retrying' : ''}
 					{#if store.queue.waiting === 'signed-out'}

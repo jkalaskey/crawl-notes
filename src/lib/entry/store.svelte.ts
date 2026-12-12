@@ -44,7 +44,7 @@ const newId = () => crypto.randomUUID();
 // A half-filled form. Both live in the store, not in their pages, because a
 // page forgets its own values when you leave it and the store doesn't.
 // They're also kept on the device, so a reload doesn't lose them.
-const emptyFactDraft = () => ({
+export const emptyFactDraft = () => ({
 	leadId: null as string | null, // the lead fact, when adding one grouped under it
 	subjectId: null as string | null,
 	kindId: null as string | null,
@@ -59,6 +59,8 @@ const emptyFactDraft = () => ({
 	body: '',
 	tagIds: [] as string[]
 });
+
+export type FactDraft = ReturnType<typeof emptyFactDraft>;
 
 const emptySubjectDraft = () => ({
 	name: '',
@@ -525,7 +527,7 @@ export class EntryStore {
 	}
 
 	// A chapter's place in the whole story, or -1 if it's unknown.
-	private position(chapterId: string | undefined) {
+	position(chapterId: string | undefined) {
 		const chapter = this.chapters.find((c) => c.id === chapterId);
 		if (!chapter) return -1;
 		return this.books.findIndex((b) => b.id === chapter.bookId) * 1000 + chapter.sortOrder;
