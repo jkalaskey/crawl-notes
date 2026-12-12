@@ -65,6 +65,7 @@ export type Database = {
 					updated_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					current_chapter_id?: string | null;
@@ -975,14 +976,8 @@ export type Database = {
 				};
 				Returns: string;
 			};
-			add_name_type: {
-				Args: { p_id: string; p_name: string };
-				Returns: string;
-			};
-			add_tag: {
-				Args: { p_id: string; p_name: string };
-				Returns: string;
-			};
+			add_name_type: { Args: { p_id: string; p_name: string }; Returns: string };
+			add_tag: { Args: { p_id: string; p_name: string }; Returns: string };
 			reader_entities: {
 				Args: { at_chapter: string; side_books_read?: string[] };
 				Returns: {
@@ -1036,10 +1031,7 @@ export type Database = {
 					name: string;
 				}[];
 			};
-			remove_chapter: {
-				Args: { p_id: string };
-				Returns: string;
-			};
+			remove_chapter: { Args: { p_id: string }; Returns: string };
 			save_entity: {
 				Args: {
 					p_chapter_id: string;
@@ -1073,10 +1065,7 @@ export type Database = {
 				};
 				Returns: string;
 			};
-			set_current_chapter: {
-				Args: { p_id: string };
-				Returns: string;
-			};
+			set_current_chapter: { Args: { p_id: string }; Returns: string };
 			set_kind_for_type: {
 				Args: { p_entity_type_id: string; p_id: string; p_on: boolean };
 				Returns: string;
