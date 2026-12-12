@@ -20,6 +20,33 @@ const newId = (prefix: string) => `${prefix}-new-${nextId++}`;
 
 export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence' | 'sync'>;
 
+// A half-filled form. Both live in the store, not in their pages, because a
+// page forgets its own values when you leave it and the store doesn't.
+// They reset when the page reloads, like the rest of the placeholder data.
+// Phase 3b: also keep them on the device, so a reload doesn't lose them.
+const emptyFactDraft = () => ({
+	leadId: null as string | null, // the lead fact, when adding one grouped under it
+	subjectId: null as string | null,
+	kindId: null as string | null,
+	aboutId: null as string | null,
+	relationshipTypeId: '',
+	newTypeId: '',
+	newSubtypeId: '', // '' = no sub-type
+	newName: '',
+	newNameTypeId: '',
+	valueInput: '',
+	body: '',
+	tagIds: [] as string[]
+});
+
+const emptySubjectDraft = () => ({
+	name: '',
+	typeId: '',
+	subtypeId: '', // '' = no sub-type
+	internalName: '',
+	notes: ''
+});
+
 export class EntryStore {
 	books = mock.books;
 	chapters = $state([...mock.chapters]);
@@ -34,18 +61,36 @@ export class EntryStore {
 
 	chapterId = $state(mock.chapters.find((c) => c.id === 'b1-c4')!.id);
 
-	// A subject handed from the New subject screen to the fact form.
-	pendingSubjectId = $state<string | null>(null);
+	// What's typed in the Log facts and New subject forms so far.
+	factDraft = $state(emptyFactDraft());
+	subjectDraft = $state(emptySubjectDraft());
 
-	takePendingSubject() {
-		const id = this.pendingSubjectId;
-		this.pendingSubjectId = null;
-		return id;
+	// After a save. The subject and the lead stay: the next fact is often
+	// about the same one.
+	clearFactDraft() {
+		const { subjectId, leadId } = this.factDraft;
+		Object.assign(this.factDraft, emptyFactDraft(), { subjectId, leadId });
+	}
+
+	clearSubjectDraft() {
+		Object.assign(this.subjectDraft, emptySubjectDraft());
+	}
+
+	// "Log a fact" on the New subject screen: puts that subject in the fact
+	// form. Anything else already filled in stays, so the screen asks first
+	// when a fact is under way.
+	startFactAbout(id: string) {
+		this.factDraft.subjectId = id;
+		// A fact can't point at its own subject.
+		if (this.factDraft.aboutId === id) this.factDraft.aboutId = null;
 	}
 
 	// True while the fact form has a Kind picked: a fact is under way, so the
-	// chapter bar asks before changing the chapter. The form sets it.
-	factInProgress = $state(false);
+	// chapter bar asks before changing the chapter, on either screen. (The
+	// subject alone doesn't count, since it stays after a save.)
+	get factInProgress() {
+		return this.factDraft.kindId !== null;
+	}
 
 	// Prototype only: pretend the connection is down, to see the unsynced state.
 	offline = $state(false);

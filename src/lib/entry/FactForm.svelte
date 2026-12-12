@@ -6,9 +6,12 @@
 
 	Saving keeps the subject (the next fact is often about the same one)
 	and clears everything else. Ctrl+Enter (Cmd+Enter on a Mac) saves.
+
+	What's typed lives in the store (`factDraft`), so a half-filled fact is
+	still here after a visit to the New subject screen.
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { tick } from 'svelte';
 	import AddName from './AddName.svelte';
 	import ChapterBar from './ChapterBar.svelte';
 	import EntityPicker from './EntityPicker.svelte';
@@ -25,43 +28,33 @@
 
 	let { store, leadId = $bindable(), leadText }: Props = $props();
 
-	// Form fields
-	let body = $state('');
-	// Starts on a subject handed over from the New subject screen, if any.
-	// Read once, when the form opens, on purpose.
-	let subjectId = $state<string | null>(untrack(() => store.takePendingSubject()));
-	let kindId = $state<string | null>(null);
-	let aboutId = $state<string | null>(null);
-	let relationshipTypeId = $state('');
-	let newTypeId = $state('');
-	let newSubtypeId = $state(''); // '' = no sub-type
-	let newName = $state('');
-	let newNameTypeId = $state('');
+	// The form's fields. They live in the store, so they outlast this page.
+	const draft = $derived(store.factDraft);
 	let addingNameType = $state(false);
-	let valueInput = $state('');
-	let tagIds = $state<string[]>([]);
 
 	// After a save attempt, problems show and update as they're fixed.
 	let attempted = $state(false);
 	const errors = $derived(attempted ? validate() : {});
 	let savedMessage = $state('');
 
-	const subject = $derived(store.entity(subjectId));
-	const kind = $derived(store.kind(kindId));
-	const about = $derived(store.entity(aboutId));
-	const relationship = $derived(store.relationshipTypes.find((r) => r.id === relationshipTypeId));
-	const newSubtypes = $derived(store.subtypesOf(newTypeId));
+	const subject = $derived(store.entity(draft.subjectId));
+	const kind = $derived(store.kind(draft.kindId));
+	const about = $derived(store.entity(draft.aboutId));
+	const relationship = $derived(
+		store.relationshipTypes.find((r) => r.id === draft.relationshipTypeId)
+	);
+	const newSubtypes = $derived(store.subtypesOf(draft.newTypeId));
 
 	const valueNumber = $derived(
-		kind?.valueType === 'number' && valueInput.trim() !== '' ? Number(valueInput) : null
+		kind?.valueType === 'number' && draft.valueInput.trim() !== '' ? Number(draft.valueInput) : null
 	);
 	const valueText = $derived(
-		kind?.valueType === 'text' && valueInput.trim() !== '' ? valueInput.trim() : null
+		kind?.valueType === 'text' && draft.valueInput.trim() !== '' ? draft.valueInput.trim() : null
 	);
 
 	const previous = $derived(
 		subject && kind?.valueType === 'number'
-			? store.previousValue(subject.id, kind.id, aboutId)
+			? store.previousValue(subject.id, kind.id, draft.aboutId)
 			: null
 	);
 
@@ -79,13 +72,6 @@
 				})
 			: null
 	);
-
-	// A picked Kind means a fact is under way: the chapter bar asks before changing
-	// the chapter. (The subject alone doesn't count, since it stays after a save.)
-	$effect(() => {
-		store.factInProgress = kindId !== null;
-		return () => (store.factInProgress = false);
-	});
 
 	// The save bar's height, shared as a CSS variable so a field reached with
 	// Tab scrolls clear of it (see scroll-padding in entry.css).
@@ -118,43 +104,44 @@
 
 	// A Kind change clears fields the new Kind doesn't use.
 	$effect(() => {
-		if (!kind?.needsRelatedEntity) aboutId = null;
-		if (!kind?.needsRelationshipType) relationshipTypeId = '';
+		if (!kind?.needsRelatedEntity) draft.aboutId = null;
+		if (!kind?.needsRelationshipType) draft.relationshipTypeId = '';
 		if (!kind?.changesEntityType) {
-			newTypeId = '';
-			newSubtypeId = '';
+			draft.newTypeId = '';
+			draft.newSubtypeId = '';
 		}
 		if (!kind?.addsName) {
-			newName = '';
-			newNameTypeId = '';
+			draft.newName = '';
+			draft.newNameTypeId = '';
 			addingNameType = false;
 		}
-		if (!kind || kind.valueType === 'none') valueInput = '';
+		if (!kind || kind.valueType === 'none') draft.valueInput = '';
 	});
 
 	function validate() {
 		const e: Record<string, string> = {};
 		if (!subject) e.subject = 'Pick who or what this fact is about.';
 		if (!kind) e.kind = 'Pick a Kind.';
-		if (!body.trim() && !kind?.textTemplate)
+		if (!draft.body.trim() && !kind?.textTemplate)
 			e.body = 'Write the fact. This Kind has no sentence template.';
 		if (kind?.needsRelatedEntity && !about) e.about = 'This Kind needs an entity to point at.';
-		if (kind?.needsRelationshipType && !relationshipTypeId) e.relationship = 'Pick a relationship.';
-		if (kind?.changesEntityType && !newTypeId) e.newType = 'Pick the new type.';
+		if (kind?.needsRelationshipType && !draft.relationshipTypeId)
+			e.relationship = 'Pick a relationship.';
+		if (kind?.changesEntityType && !draft.newTypeId) e.newType = 'Pick the new type.';
 		// Keeping the same type is fine when the sub-type changes.
 		else if (
 			kind?.changesEntityType &&
-			newTypeId === subject?.typeId &&
-			(newSubtypeId || null) === (subject?.subtypeId ?? null)
+			draft.newTypeId === subject?.typeId &&
+			(draft.newSubtypeId || null) === (subject?.subtypeId ?? null)
 		)
 			e.newType = 'That’s already its type. Pick a different type or sub-type.';
-		if (kind?.addsName && !newName.trim()) e.newName = 'Enter the name.';
-		if (kind?.addsName && !newNameTypeId) e.newNameType = 'Pick a name type.';
-		if (kind?.valueRequired && valueInput.trim() === '') e.value = 'This Kind needs a value.';
+		if (kind?.addsName && !draft.newName.trim()) e.newName = 'Enter the name.';
+		if (kind?.addsName && !draft.newNameTypeId) e.newNameType = 'Pick a name type.';
+		if (kind?.valueRequired && draft.valueInput.trim() === '') e.value = 'This Kind needs a value.';
 		if (
 			kind?.valueType === 'number' &&
-			valueInput.trim() !== '' &&
-			Number.isNaN(Number(valueInput))
+			draft.valueInput.trim() !== '' &&
+			Number.isNaN(Number(draft.valueInput))
 		)
 			e.value = 'Enter a number.';
 		return e;
@@ -173,32 +160,27 @@
 		store.saveFact({
 			entityId: subject!.id,
 			kindId: kind!.id,
-			relatedEntityId: aboutId,
-			relationshipTypeId: relationshipTypeId || null,
-			newTypeId: newTypeId || null,
-			newSubtypeId: newSubtypeId || null,
-			newName: newName.trim() || null,
-			newNameTypeId: newNameTypeId || null,
-			body: body.trim() || null,
+			relatedEntityId: draft.aboutId,
+			relationshipTypeId: draft.relationshipTypeId || null,
+			newTypeId: draft.newTypeId || null,
+			newSubtypeId: draft.newSubtypeId || null,
+			newName: draft.newName.trim() || null,
+			newNameTypeId: draft.newNameTypeId || null,
+			body: draft.body.trim() || null,
 			valueNumber,
 			valueText,
-			tagIds,
+			tagIds: [...draft.tagIds],
 			parentFactId: leadId
 		});
 		// When a Subject type change is saved, the entity takes its new type.
 		if (kind!.changesEntityType && subject) {
-			subject.typeId = newTypeId;
-			subject.subtypeId = newSubtypeId || null;
+			subject.typeId = draft.newTypeId;
+			subject.subtypeId = draft.newSubtypeId || null;
 		}
 
-		savedMessage = `Saved: ${body.trim() || preview}`;
+		savedMessage = `Saved: ${draft.body.trim() || preview}`;
 		attempted = false;
-		body = '';
-		kindId = null;
-		valueInput = '';
-		newName = '';
-		newNameTypeId = '';
-		tagIds = [];
+		store.clearFactDraft();
 		// Back to the top: the next fact starts with its Kind.
 		focusField('kind');
 	}
@@ -236,8 +218,8 @@
 					{store}
 					id="subject"
 					label="Subject"
-					bind:value={subjectId}
-					excludeId={aboutId}
+					bind:value={draft.subjectId}
+					excludeId={draft.aboutId}
 					invalid={!!errors.subject}
 					describedby="subject-error"
 				/>
@@ -249,7 +231,7 @@
 			<div data-field="kind" class="field">
 				<KindPicker
 					{store}
-					bind:value={kindId}
+					bind:value={draft.kindId}
 					subjectTypeId={subject.typeId}
 					invalid={!!errors.kind}
 				/>
@@ -265,7 +247,7 @@
 								<select
 									id="relationship"
 									class="input"
-									bind:value={relationshipTypeId}
+									bind:value={draft.relationshipTypeId}
 									aria-invalid={!!errors.relationship}
 								>
 									<option value="" disabled>Pick one</option>
@@ -283,9 +265,9 @@
 									{store}
 									id="about"
 									label={kind.needsRelationshipType ? 'With' : 'About'}
-									bind:value={aboutId}
+									bind:value={draft.aboutId}
 									allowedTypeIds={kind.aboutTypeIds}
-									excludeId={subjectId}
+									excludeId={draft.subjectId}
 									invalid={!!errors.about}
 									describedby="about-error"
 								/>
@@ -305,7 +287,7 @@
 									class:number={kind.valueType === 'number'}
 									type="text"
 									inputmode={kind.valueType === 'number' ? 'decimal' : 'text'}
-									bind:value={valueInput}
+									bind:value={draft.valueInput}
 									aria-invalid={!!errors.value}
 									aria-describedby="value-help"
 									autocomplete="off"
@@ -332,8 +314,8 @@
 								<select
 									id="new-type"
 									class="input"
-									bind:value={newTypeId}
-									onchange={() => (newSubtypeId = '')}
+									bind:value={draft.newTypeId}
+									onchange={() => (draft.newSubtypeId = '')}
 									aria-invalid={!!errors.newType}
 									aria-describedby="new-type-help"
 								>
@@ -357,7 +339,7 @@
 									<label class="label" for="new-subtype">
 										New sub-type <span class="optional">(optional)</span>
 									</label>
-									<select id="new-subtype" class="input" bind:value={newSubtypeId}>
+									<select id="new-subtype" class="input" bind:value={draft.newSubtypeId}>
 										<option value="">None</option>
 										{#each newSubtypes as s (s.id)}
 											<option value={s.id}>{s.name}</option>
@@ -373,7 +355,7 @@
 								<input
 									id="new-name"
 									class="input"
-									bind:value={newName}
+									bind:value={draft.newName}
 									aria-invalid={!!errors.newName}
 									autocomplete="off"
 								/>
@@ -385,7 +367,7 @@
 								<select
 									id="new-name-type"
 									class="input"
-									bind:value={newNameTypeId}
+									bind:value={draft.newNameTypeId}
 									aria-invalid={!!errors.newNameType}
 								>
 									<option value="" disabled>Pick one</option>
@@ -414,11 +396,11 @@
 										action="Add name type"
 										existing={store.nameTypes}
 										onadd={(name) => {
-											newNameTypeId = store.addNameType(name).id;
+											draft.newNameTypeId = store.addNameType(name).id;
 											closeNameType('new-name-type');
 										}}
 										onuse={(id) => {
-											newNameTypeId = id;
+											draft.newNameTypeId = id;
 											closeNameType('new-name-type');
 										}}
 										oncancel={() => closeNameType('add-name-type')}
@@ -438,16 +420,16 @@
 						id="body"
 						class="input body"
 						rows="2"
-						bind:value={body}
+						bind:value={draft.body}
 						aria-invalid={!!errors.body}
 						aria-describedby="body-help"
 						placeholder={preview ?? ''}></textarea>
 					<div id="body-help">
 						{#if errors.body}<p class="error">{errors.body}</p>{/if}
 						{#if preview}
-							<p class="preview" class:overridden={!!body.trim()}>
+							<p class="preview" class:overridden={!!draft.body.trim()}>
 								<span class="preview-label">
-									{body.trim() ? 'Your text replaces' : 'Leave blank to use'}
+									{draft.body.trim() ? 'Your text replaces' : 'Leave blank to use'}
 								</span>
 								{preview}
 							</p>
@@ -456,7 +438,7 @@
 				</div>
 
 				<div class="pair">
-					<TagInput {store} bind:value={tagIds} />
+					<TagInput {store} bind:value={draft.tagIds} />
 				</div>
 			{/if}
 		{/if}

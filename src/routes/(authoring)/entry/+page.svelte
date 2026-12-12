@@ -10,17 +10,17 @@
 
 	const store = getEntryStore();
 
-	// The lead fact, while adding facts grouped under it.
-	let leadId = $state<string | null>(null);
-	const lead = $derived(store.facts.find((f) => f.id === leadId) ?? null);
+	// `draft.leadId` is the lead fact, while adding facts grouped under it.
+	const draft = $derived(store.factDraft);
+	const lead = $derived(store.facts.find((f) => f.id === draft.leadId) ?? null);
 
 	// A lead fact lives in one chapter. Moving to another chapter ends the group.
 	$effect(() => {
-		if (lead && lead.chapterId !== store.chapterId) leadId = null;
+		if (lead && lead.chapterId !== store.chapterId) draft.leadId = null;
 	});
 
 	function relate(fact: Fact) {
-		leadId = fact.id;
+		draft.leadId = fact.id;
 		// A related fact is often about someone else, so start at the subject.
 		document.querySelector<HTMLElement>('[data-field="subject"] :is(input, button)')?.focus();
 	}
@@ -32,11 +32,11 @@
 
 <main class="layout">
 	<div class="form-column">
-		<FactForm {store} bind:leadId leadText={lead ? store.factSentence(lead) : ''} />
+		<FactForm {store} bind:leadId={draft.leadId} leadText={lead ? store.factSentence(lead) : ''} />
 	</div>
 
 	<div class="list-column">
-		<ChapterList {store} {leadId} onrelate={relate} />
+		<ChapterList {store} leadId={draft.leadId} onrelate={relate} />
 
 		<!-- Prototype only. Goes away in Phase 3b. -->
 		<details class="prototype">

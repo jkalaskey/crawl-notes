@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { getEntryStore } from './store.svelte';
 
 	const store = getEntryStore();
@@ -32,8 +33,7 @@
 	);
 
 	// The "Switch chapters?" warning, and the chapter it would switch to.
-	let confirm: HTMLDialogElement;
-	let stayButton: HTMLButtonElement;
+	let confirm: ConfirmDialog;
 	let pendingChapterId = $state<string | null>(null);
 
 	const ordered = $derived(store.orderedChapters);
@@ -61,14 +61,11 @@
 			return;
 		}
 		pendingChapterId = id;
-		confirm.showModal();
-		// Staying is the safe choice, so Enter or Space picks it.
-		stayButton.focus();
+		confirm.open();
 	}
 
 	function switchChapter() {
 		if (pendingChapterId) store.setChapter(pendingChapterId);
-		confirm.close();
 	}
 
 	function addNext() {
@@ -217,34 +214,22 @@
 	</form>
 </dialog>
 
-<!-- Asks before changing the chapter while a fact is under way. Escape stays. -->
-<dialog
+<!-- Asks before changing the chapter while a fact is under way. -->
+<ConfirmDialog
 	bind:this={confirm}
-	aria-labelledby="confirm-title"
-	class="picker confirm"
+	title="Switch chapters?"
+	switchLabel={`Switch to ${pendingChapterId ? shortName(pendingChapterId) : ''}`}
+	stayLabel={`Stay on ${shortName(store.chapterId)}`}
+	onswitch={switchChapter}
 	onclose={() => (pendingChapterId = null)}
 >
-	<h2 id="confirm-title">Switch chapters?</h2>
 	{#if pendingChapterId}
 		<p>
 			You’ve started a fact in {shortName(store.chapterId)}. If you switch, it will save to
 			{shortName(pendingChapterId)} instead.
 		</p>
 	{/if}
-	<div class="confirm-actions">
-		<button type="button" class="button" onclick={switchChapter}>
-			Switch to {pendingChapterId ? shortName(pendingChapterId) : ''}
-		</button>
-		<button
-			type="button"
-			class="button primary"
-			bind:this={stayButton}
-			onclick={() => confirm.close()}
-		>
-			Stay on {shortName(store.chapterId)}
-		</button>
-	</div>
-</dialog>
+</ConfirmDialog>
 
 <style>
 	.bar {
@@ -395,18 +380,6 @@
 		gap: 8px;
 	}
 
-	.confirm p {
-		margin: 8px 0 20px;
-	}
-
-	/* Stay (the safe choice) sits on the right, where the eye ends. */
-	.confirm-actions {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 8px;
-	}
-
 	@media (max-width: 640px) {
 		.picker {
 			width: 100vw;
@@ -414,15 +387,6 @@
 			margin: auto 0 0;
 			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 			padding-bottom: calc(20px + env(safe-area-inset-bottom));
-		}
-
-		/* Full-width buttons in thumb reach, Stay on top. */
-		.confirm-actions {
-			flex-direction: column-reverse;
-		}
-
-		.confirm-actions .button {
-			min-height: 52px;
 		}
 	}
 </style>

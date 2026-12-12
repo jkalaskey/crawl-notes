@@ -5,48 +5,53 @@
 	has them. "+ New type" and "+ New sub-type" add a term inline (see
 	AddName.svelte for the duplicate checks). Names don't have to be unique,
 	so a name that's already used gets a warning, not a block.
+
+	What's typed lives in the store (`subjectDraft`), so it's still here after
+	a visit to Log facts.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { nearMatches, normalizeName } from '#lib/entry/similar.ts';
 	import AddName from '#lib/entry/AddName.svelte';
 	import ChapterBar from '#lib/entry/ChapterBar.svelte';
+	import ConfirmDialog from '#lib/entry/ConfirmDialog.svelte';
 	import { getEntryStore } from '#lib/entry/store.svelte.ts';
 	import type { Entity } from '#lib/entry/types.ts';
 
 	const store = getEntryStore();
 
-	let name = $state('');
-	let typeId = $state('');
-	let subtypeId = $state(''); // '' = no sub-type
+	// The form's fields. They live in the store, so they outlast this page.
+	const draft = $derived(store.subjectDraft);
 	// Which "+ New…" panel is open, if any. One at a time.
 	let adding = $state<'type' | 'subtype' | null>(null);
-	let internalName = $state('');
-	let notes = $state('');
 	let attempted = $state(false);
 	let added = $state<Entity | null>(null);
 	let nameInput: HTMLInputElement;
 
 	const sameName = $derived(
-		name.trim() ? store.entities.filter((e) => normalizeName(e.name) === normalizeName(name)) : []
+		draft.name.trim()
+			? store.entities.filter((e) => normalizeName(e.name) === normalizeName(draft.name))
+			: []
 	);
-	const close = $derived(name.trim() ? nearMatches(name, store.entities).slice(0, 3) : []);
-	const subtypes = $derived(store.subtypesOf(typeId));
+	const close = $derived(
+		draft.name.trim() ? nearMatches(draft.name, store.entities).slice(0, 3) : []
+	);
+	const subtypes = $derived(store.subtypesOf(draft.typeId));
 
 	// Picking another type starts over: no sub-type, no half-typed new one.
 	function onTypeChange() {
-		subtypeId = '';
+		draft.subtypeId = '';
 		adding = null;
 	}
 
 	// After adding a type or sub-type, or choosing an existing one instead.
 	function pickType(id: string) {
-		typeId = id;
+		draft.typeId = id;
 		onTypeChange();
 	}
 
 	function pickSubtype(id: string) {
-		subtypeId = id;
+		draft.subtypeId = id;
 		adding = null;
 	}
 
@@ -56,32 +61,44 @@
 	);
 
 	const errors = $derived({
-		name: attempted && !name.trim() ? 'Enter a name.' : '',
-		type: attempted && !typeId ? 'Pick a type.' : ''
+		name: attempted && !draft.name.trim() ? 'Enter a name.' : '',
+		type: attempted && !draft.typeId ? 'Pick a type.' : ''
 	});
 
 	function save(event: SubmitEvent) {
 		event.preventDefault();
 		attempted = true;
-		if (!name.trim()) return nameInput.focus();
-		if (!typeId) return document.querySelector<HTMLElement>('[name="type"]')?.focus();
+		if (!draft.name.trim()) return nameInput.focus();
+		if (!draft.typeId) return document.querySelector<HTMLElement>('[name="type"]')?.focus();
 
 		// Revealed in the current chapter, from the chapter bar.
-		added = store.addEntity(name, typeId, subtypeId || null, {
-			internalName,
-			notes
+		added = store.addEntity(draft.name, draft.typeId, draft.subtypeId || null, {
+			internalName: draft.internalName,
+			notes: draft.notes
 		});
-		name = '';
-		typeId = '';
-		subtypeId = '';
-		internalName = '';
-		notes = '';
+		store.clearSubjectDraft();
 		attempted = false;
 		nameInput.focus();
 	}
 
+	// The "Switch subjects?" warning, and the subject it would switch to.
+	let confirm: ConfirmDialog;
+	let pendingSubject = $state<Entity | null>(null);
+	const draftSubject = $derived(store.entity(store.factDraft.subjectId));
+	const draftKind = $derived(store.kind(store.factDraft.kindId));
+
+	// "Log a fact". With a fact under way about someone else, ask first.
 	function logFact(entity: Entity) {
-		store.pendingSubjectId = entity.id;
+		if (store.factInProgress && draftSubject && draftSubject.id !== entity.id) {
+			pendingSubject = entity;
+			confirm.open();
+			return;
+		}
+		openFactForm(entity);
+	}
+
+	function openFactForm(entity: Entity) {
+		store.startFactAbout(entity.id);
 		goto('/entry');
 	}
 </script>
@@ -114,7 +131,7 @@
 						id="name"
 						class="input big"
 						bind:this={nameInput}
-						bind:value={name}
+						bind:value={draft.name}
 						aria-invalid={!!errors.name}
 						aria-describedby="name-check"
 						autocomplete="off"
@@ -146,7 +163,7 @@
 									type="radio"
 									name="type"
 									value={t.id}
-									bind:group={typeId}
+									bind:group={draft.typeId}
 									onchange={onTypeChange}
 								/>
 								<span>{t.name}</span>
@@ -172,19 +189,19 @@
 					{#if errors.type}<p class="error">{errors.type}</p>{/if}
 				</fieldset>
 
-				{#if typeId}
+				{#if draft.typeId}
 					<fieldset class="types">
 						<legend class="label">Sub-type <span class="optional">(optional)</span></legend>
 						<div class="chips">
 							{#if subtypes.length}
 								<label class="type">
-									<input type="radio" name="subtype" value="" bind:group={subtypeId} />
+									<input type="radio" name="subtype" value="" bind:group={draft.subtypeId} />
 									<span>None</span>
 								</label>
 							{/if}
 							{#each subtypes as s (s.id)}
 								<label class="type">
-									<input type="radio" name="subtype" value={s.id} bind:group={subtypeId} />
+									<input type="radio" name="subtype" value={s.id} bind:group={draft.subtypeId} />
 									<span>{s.name}</span>
 								</label>
 							{/each}
@@ -197,10 +214,10 @@
 						{#if adding === 'subtype'}
 							<AddName
 								id="new-subtype"
-								label={`New sub-type for ${store.typeName(typeId)}`}
+								label={`New sub-type for ${store.typeName(draft.typeId)}`}
 								action="Add sub-type"
 								existing={subtypes}
-								onadd={(newName) => pickSubtype(store.addSubtype(typeId, newName).id)}
+								onadd={(newName) => pickSubtype(store.addSubtype(draft.typeId, newName).id)}
 								onuse={pickSubtype}
 								oncancel={() => (adding = null)}
 							/>
@@ -213,13 +230,18 @@
 						<label class="label" for="internal-name">
 							Private label <span class="optional">(optional)</span>
 						</label>
-						<input id="internal-name" class="input" bind:value={internalName} autocomplete="off" />
+						<input
+							id="internal-name"
+							class="input"
+							bind:value={draft.internalName}
+							autocomplete="off"
+						/>
 					</div>
 					<div class="field">
 						<label class="label" for="notes">
 							Private notes <span class="optional">(optional)</span>
 						</label>
-						<textarea id="notes" class="input" rows="2" bind:value={notes}></textarea>
+						<textarea id="notes" class="input" rows="2" bind:value={draft.notes}></textarea>
 					</div>
 				</div>
 
@@ -258,6 +280,29 @@
 		{/if}
 	</section>
 </main>
+
+<!-- Asks before a half-filled fact changes subject. Staying stays on this screen. -->
+<ConfirmDialog
+	bind:this={confirm}
+	title="Switch subjects?"
+	switchLabel={`Switch to ${pendingSubject?.name ?? ''}`}
+	stayLabel={`Stay on ${draftSubject?.name ?? ''}`}
+	onswitch={() => pendingSubject && openFactForm(pendingSubject)}
+	onclose={() => (pendingSubject = null)}
+>
+	{#if pendingSubject && draftSubject}
+		<p>
+			You’ve started a fact about {draftSubject.name}. If you switch, it will be about
+			{pendingSubject.name} instead.
+		</p>
+		{#if draftKind && !store.kindFits(draftKind, pendingSubject.typeId)}
+			<p>
+				Its Kind, {draftKind.name}, isn’t offered for {store.typeName(pendingSubject.typeId)}, so
+				the Kind and its details will be cleared.
+			</p>
+		{/if}
+	{/if}
+</ConfirmDialog>
 
 <style>
 	.layout {
