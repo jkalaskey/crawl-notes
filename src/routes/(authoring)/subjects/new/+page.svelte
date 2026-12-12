@@ -1,7 +1,7 @@
 <!--
 	New subject (Phase 3a prototype): add an entity without logging a fact.
-	Its name, type and optional sub-type are revealed in the chosen chapter,
-	which starts on the header's chapter. Sub-types show only for a type that
+	Its name, type and optional sub-type are revealed in the chapter at the
+	top of the form (shared with Log facts). Sub-types show only for a type that
 	has them. "+ New type" and "+ New sub-type" add a term inline (see
 	AddName.svelte for the duplicate checks). Names don't have to be unique,
 	so a name that's already used gets a warning, not a block.
@@ -10,6 +10,7 @@
 	import { goto } from '$app/navigation';
 	import { nearMatches, normalizeName } from '#lib/entry/similar.ts';
 	import AddName from '#lib/entry/AddName.svelte';
+	import ChapterBar from '#lib/entry/ChapterBar.svelte';
 	import { getEntryStore } from '#lib/entry/store.svelte.ts';
 	import type { Entity } from '#lib/entry/types.ts';
 
@@ -20,17 +21,11 @@
 	let subtypeId = $state(''); // '' = no sub-type
 	// Which "+ New…" panel is open, if any. One at a time.
 	let adding = $state<'type' | 'subtype' | null>(null);
-	let chapterId = $state(store.chapterId);
 	let internalName = $state('');
 	let notes = $state('');
 	let attempted = $state(false);
 	let added = $state<Entity | null>(null);
 	let nameInput: HTMLInputElement;
-
-	// Follow the header when it moves to another chapter.
-	$effect(() => {
-		chapterId = store.chapterId;
-	});
 
 	const sameName = $derived(
 		name.trim() ? store.entities.filter((e) => normalizeName(e.name) === normalizeName(name)) : []
@@ -55,7 +50,10 @@
 		adding = null;
 	}
 
-	const recent = $derived(store.entities.filter((e) => e.isNew).toReversed());
+	// Subjects that first appear in the chapter bar's chapter, newest first.
+	const inChapter = $derived(
+		store.entities.filter((e) => e.firstChapterId === store.chapterId).toReversed()
+	);
 
 	const errors = $derived({
 		name: attempted && !name.trim() ? 'Enter a name.' : '',
@@ -68,8 +66,8 @@
 		if (!name.trim()) return nameInput.focus();
 		if (!typeId) return document.querySelector<HTMLElement>('[name="type"]')?.focus();
 
+		// Revealed in the current chapter, from the chapter bar.
 		added = store.addEntity(name, typeId, subtypeId || null, {
-			firstChapterId: chapterId,
 			internalName,
 			notes
 		});
@@ -94,165 +92,162 @@
 
 <main class="layout">
 	<div class="form-column">
-		<form class="card form" onsubmit={save} novalidate aria-label="New subject">
-			{#if added}
-				<div class="added" role="status">
-					<p><strong>{added.name}</strong> added.</p>
-					<button type="button" class="button" onclick={() => logFact(added!)}>
-						Log a fact about it
-					</button>
-				</div>
-			{/if}
-
-			<div class="field">
-				<label class="label" for="name">Name</label>
-				<input
-					id="name"
-					class="input big"
-					bind:this={nameInput}
-					bind:value={name}
-					aria-invalid={!!errors.name}
-					aria-describedby="name-check"
-					autocomplete="off"
-				/>
-				<div id="name-check" aria-live="polite">
-					{#if errors.name}
-						<p class="error">{errors.name}</p>
-					{:else if sameName.length}
-						<p class="warn">
-							Already used by
-							{sameName.map((e) => `${e.name} (${store.typeLabel(e)})`).join(', ')}. Add a private
-							label to tell them apart.
-						</p>
-					{:else if close.length}
-						<p class="warn">
-							Close to {close.map((e) => `${e.name} (${store.typeLabel(e)})`).join(', ')}.
-						</p>
-					{/if}
-				</div>
+		<div class="card">
+			<!-- Outside the <form>: the chapter picker has a small form of its own. -->
+			<div class="chapter-bar">
+				<ChapterBar />
 			</div>
 
-			<fieldset class="types" class:invalid={!!errors.type}>
-				<legend class="label">Type</legend>
-				<div class="chips">
-					{#each store.entityTypes as t (t.id)}
-						<label class="type">
-							<!-- A different type starts with no sub-type. -->
-							<input
-								type="radio"
-								name="type"
-								value={t.id}
-								bind:group={typeId}
-								onchange={onTypeChange}
-							/>
-							<span>{t.name}</span>
-						</label>
-					{/each}
-					{#if adding !== 'type'}
-						<button type="button" class="add-chip" onclick={() => (adding = 'type')}>
-							+ New type
+			<form class="form" onsubmit={save} novalidate aria-label="New subject">
+				{#if added}
+					<div class="added" role="status">
+						<p><strong>{added.name}</strong> added.</p>
+						<button type="button" class="button" onclick={() => logFact(added!)}>
+							Log a fact about it
 						</button>
-					{/if}
-				</div>
-				{#if adding === 'type'}
-					<AddName
-						id="new-type"
-						label="New type"
-						action="Add type"
-						existing={store.entityTypes}
-						onadd={(newName) => pickType(store.addType(newName).id)}
-						onuse={pickType}
-						oncancel={() => (adding = null)}
-					/>
+					</div>
 				{/if}
-				{#if errors.type}<p class="error">{errors.type}</p>{/if}
-			</fieldset>
 
-			{#if typeId}
-				<fieldset class="types">
-					<legend class="label">Sub-type <span class="optional">(optional)</span></legend>
-					<div class="chips">
-						{#if subtypes.length}
-							<label class="type">
-								<input type="radio" name="subtype" value="" bind:group={subtypeId} />
-								<span>None</span>
-							</label>
+				<div class="field">
+					<label class="label" for="name">Name</label>
+					<input
+						id="name"
+						class="input big"
+						bind:this={nameInput}
+						bind:value={name}
+						aria-invalid={!!errors.name}
+						aria-describedby="name-check"
+						autocomplete="off"
+					/>
+					<div id="name-check" aria-live="polite">
+						{#if errors.name}
+							<p class="error">{errors.name}</p>
+						{:else if sameName.length}
+							<p class="warn">
+								Already used by
+								{sameName.map((e) => `${e.name} (${store.typeLabel(e)})`).join(', ')}. Add a private
+								label to tell them apart.
+							</p>
+						{:else if close.length}
+							<p class="warn">
+								Close to {close.map((e) => `${e.name} (${store.typeLabel(e)})`).join(', ')}.
+							</p>
 						{/if}
-						{#each subtypes as s (s.id)}
+					</div>
+				</div>
+
+				<fieldset class="types" class:invalid={!!errors.type}>
+					<legend class="label">Type</legend>
+					<div class="chips">
+						{#each store.entityTypes as t (t.id)}
 							<label class="type">
-								<input type="radio" name="subtype" value={s.id} bind:group={subtypeId} />
-								<span>{s.name}</span>
+								<!-- A different type starts with no sub-type. -->
+								<input
+									type="radio"
+									name="type"
+									value={t.id}
+									bind:group={typeId}
+									onchange={onTypeChange}
+								/>
+								<span>{t.name}</span>
 							</label>
 						{/each}
-						{#if adding !== 'subtype'}
-							<button type="button" class="add-chip" onclick={() => (adding = 'subtype')}>
-								+ New sub-type
+						{#if adding !== 'type'}
+							<button type="button" class="add-chip" onclick={() => (adding = 'type')}>
+								+ New type
 							</button>
 						{/if}
 					</div>
-					{#if adding === 'subtype'}
+					{#if adding === 'type'}
 						<AddName
-							id="new-subtype"
-							label={`New sub-type for ${store.typeName(typeId)}`}
-							action="Add sub-type"
-							existing={subtypes}
-							onadd={(newName) => pickSubtype(store.addSubtype(typeId, newName).id)}
-							onuse={pickSubtype}
+							id="new-type"
+							label="New type"
+							action="Add type"
+							existing={store.entityTypes}
+							onadd={(newName) => pickType(store.addType(newName).id)}
+							onuse={pickType}
 							oncancel={() => (adding = null)}
 						/>
 					{/if}
+					{#if errors.type}<p class="error">{errors.type}</p>{/if}
 				</fieldset>
-			{/if}
 
-			<div class="field">
-				<label class="label" for="first-chapter">First appears in</label>
-				<select id="first-chapter" class="input" bind:value={chapterId}>
-					{#each store.books as book (book.id)}
-						<optgroup label={`${book.label}: ${book.title}`}>
-							{#each store.orderedChapters.filter((c) => c.bookId === book.id) as c (c.id)}
-								<option value={c.id}>{store.chapterName(c.id)}</option>
+				{#if typeId}
+					<fieldset class="types">
+						<legend class="label">Sub-type <span class="optional">(optional)</span></legend>
+						<div class="chips">
+							{#if subtypes.length}
+								<label class="type">
+									<input type="radio" name="subtype" value="" bind:group={subtypeId} />
+									<span>None</span>
+								</label>
+							{/if}
+							{#each subtypes as s (s.id)}
+								<label class="type">
+									<input type="radio" name="subtype" value={s.id} bind:group={subtypeId} />
+									<span>{s.name}</span>
+								</label>
 							{/each}
-						</optgroup>
-					{/each}
-				</select>
-			</div>
+							{#if adding !== 'subtype'}
+								<button type="button" class="add-chip" onclick={() => (adding = 'subtype')}>
+									+ New sub-type
+								</button>
+							{/if}
+						</div>
+						{#if adding === 'subtype'}
+							<AddName
+								id="new-subtype"
+								label={`New sub-type for ${store.typeName(typeId)}`}
+								action="Add sub-type"
+								existing={subtypes}
+								onadd={(newName) => pickSubtype(store.addSubtype(typeId, newName).id)}
+								onuse={pickSubtype}
+								oncancel={() => (adding = null)}
+							/>
+						{/if}
+					</fieldset>
+				{/if}
 
-			<div class="pair">
-				<div class="field">
-					<label class="label" for="internal-name">
-						Private label <span class="optional">(optional)</span>
-					</label>
-					<input id="internal-name" class="input" bind:value={internalName} autocomplete="off" />
+				<div class="pair">
+					<div class="field">
+						<label class="label" for="internal-name">
+							Private label <span class="optional">(optional)</span>
+						</label>
+						<input id="internal-name" class="input" bind:value={internalName} autocomplete="off" />
+					</div>
+					<div class="field">
+						<label class="label" for="notes">
+							Private notes <span class="optional">(optional)</span>
+						</label>
+						<textarea id="notes" class="input" rows="2" bind:value={notes}></textarea>
+					</div>
 				</div>
-				<div class="field">
-					<label class="label" for="notes">
-						Private notes <span class="optional">(optional)</span>
-					</label>
-					<textarea id="notes" class="input" rows="2" bind:value={notes}></textarea>
-				</div>
-			</div>
 
-			<div class="save-bar">
-				<button type="submit" class="button primary save">Add subject</button>
-			</div>
-		</form>
+				<div class="save-bar">
+					<button type="submit" class="button primary save">Add subject</button>
+				</div>
+			</form>
+		</div>
 	</div>
 
-	<section class="card list-column" aria-labelledby="recent-title">
-		<h2 id="recent-title">Added this session</h2>
-		{#if recent.length === 0}
-			<p class="hint">None yet.</p>
+	<section class="card list-column" aria-labelledby="chapter-title">
+		<div class="head">
+			<h2 id="chapter-title">This chapter</h2>
+			<span class="hint">
+				{inChapter.length}
+				{inChapter.length === 1 ? 'subject' : 'subjects'}
+			</span>
+		</div>
+		{#if inChapter.length === 0}
+			<p class="hint">No subjects first appear in {store.chapterName(store.chapterId)} yet.</p>
 		{:else}
 			<ul>
-				{#each recent as e (e.id)}
+				{#each inChapter as e (e.id)}
 					<li>
 						<div>
 							<span class="entity-name">{e.name}</span>
 							<span class="chip">{store.typeLabel(e)}</span>
 							{#if e.internalName}<span class="private">{e.internalName}</span>{/if}
-							{#if e.firstChapterId}
-								<p class="hint">{store.chapterName(e.firstChapterId)}</p>
-							{/if}
 						</div>
 						<button type="button" class="button quiet" onclick={() => logFact(e)}>
 							Log a fact
@@ -284,6 +279,12 @@
 	.list-column {
 		flex: 1 1 320px;
 		min-width: 0;
+	}
+
+	.chapter-bar {
+		margin-bottom: 20px;
+		padding-bottom: 16px;
+		border-bottom: 1px solid var(--line);
 	}
 
 	.form {
@@ -412,8 +413,16 @@
 		background: var(--paper);
 	}
 
+	.head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 8px;
+		margin-bottom: 12px;
+	}
+
 	h2 {
-		margin: 0 0 12px;
+		margin: 0;
 		font-family: var(--font-display);
 		font-size: 1.125rem;
 	}

@@ -22,7 +22,7 @@ export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence' | 'sync'>;
 
 export class EntryStore {
 	books = mock.books;
-	chapters = mock.chapters;
+	chapters = $state([...mock.chapters]);
 	entityTypes = $state([...mock.entityTypes]);
 	entitySubtypes = $state([...mock.entitySubtypes]);
 	nameTypes = $state([...mock.nameTypes]);
@@ -44,7 +44,7 @@ export class EntryStore {
 	}
 
 	// True while the fact form has a Kind picked: a fact is under way, so the
-	// header asks before changing the chapter. The form sets it.
+	// chapter bar asks before changing the chapter. The form sets it.
 	factInProgress = $state(false);
 
 	// Prototype only: pretend the connection is down, to see the unsynced state.
@@ -76,11 +76,90 @@ export class EntryStore {
 		globalThis.localStorage?.setItem(POSITION_KEY, id);
 	}
 
+	// "Chapter 5" for a numbered chapter, the label itself otherwise ("Prologue").
+	chapterLabel(id: string) {
+		const { label } = this.chapters.find((c) => c.id === id)!;
+		return /^\d+$/.test(label) ? `Chapter ${label}` : label;
+	}
+
+	// "Book 1 · Chapter 5"
 	chapterName(id: string) {
 		const chapter = this.chapters.find((c) => c.id === id)!;
 		const book = this.books.find((b) => b.id === chapter.bookId)!;
-		const label = /^\d+$/.test(chapter.label) ? `Chapter ${chapter.label}` : chapter.label;
-		return `${book.label} · ${label}`;
+		return `${book.label} · ${this.chapterLabel(id)}`;
+	}
+
+	// A book's chapters, in order.
+	chaptersOf(bookId: string) {
+		return this.chapters
+			.filter((c) => c.bookId === bookId)
+			.sort((a, b) => a.sortOrder - b.sortOrder);
+	}
+
+	// The label a new chapter at the end of a book most likely has: one more
+	// than its highest numbered chapter ("13" after "12"), or "1" if it has none.
+	nextChapterLabel(bookId: string) {
+		const numbers = this.chaptersOf(bookId)
+			.map((c) => c.label.trim())
+			.filter((label) => /^\d+$/.test(label))
+			.map(Number);
+		return String(Math.max(0, ...numbers) + 1);
+	}
+
+	// Whether a book already has a chapter with this label. Case and extra
+	// spaces don't count, matching the database's rule.
+	chapterLabelTaken(bookId: string, label: string) {
+		const key = label.trim().toLowerCase();
+		return this.chaptersOf(bookId).some((c) => c.label.trim().toLowerCase() === key);
+	}
+
+	// Whether nothing points at a chapter yet: no facts, and no subject first
+	// appears in it. Only an empty chapter can be removed.
+	chapterIsEmpty(id: string) {
+		return (
+			!this.facts.some((f) => f.chapterId === id) &&
+			!this.entities.some((e) => e.firstChapterId === id) &&
+			!mock.earlierValues.some(([, , , , chapterId]) => chapterId === id)
+		);
+	}
+
+	// A book's last chapter, if it can be removed: it's empty, and it isn't
+	// the only chapter there is (there always has to be a current one).
+	removableChapter(bookId: string) {
+		const last = this.chaptersOf(bookId).at(-1);
+		if (!last || this.chapters.length === 1 || !this.chapterIsEmpty(last.id)) return null;
+		return last;
+	}
+
+	// Removes an empty last chapter, to undo adding one by mistake. If it's the
+	// current chapter, the chapter before it (in reading order) becomes current.
+	// Phase 3b: the database refuses to delete a chapter anything points at,
+	// and a chapter still waiting in the save queue just leaves the queue.
+	removeChapter(id: string) {
+		const chapter = this.chapters.find((c) => c.id === id);
+		if (!chapter || this.removableChapter(chapter.bookId)?.id !== id) return;
+		if (this.chapterId === id) {
+			const ordered = this.orderedChapters;
+			const i = ordered.findIndex((c) => c.id === id);
+			this.setChapter((ordered[i - 1] ?? ordered[i + 1]).id);
+		}
+		this.chapters.splice(this.chapters.indexOf(chapter), 1);
+	}
+
+	// Adds a chapter at the end of a book, for logging while reading.
+	// Inserting one earlier in a book comes with the cleanup tools (Phase 4).
+	// Phase 3b: the new chapter goes through the save queue ahead of the facts
+	// logged in it, with its id made here, so it works without signal too.
+	addChapter(bookId: string, label: string) {
+		const last = this.chaptersOf(bookId).at(-1);
+		const chapter = {
+			id: newId('c'),
+			bookId,
+			sortOrder: (last?.sortOrder ?? 0) + 1,
+			label: label.trim()
+		};
+		this.chapters.push(chapter);
+		return chapter;
 	}
 
 	entity(id: string | null) {
@@ -181,12 +260,12 @@ export class EntryStore {
 		);
 	}
 
-	// Created from the fact form, an entity is revealed in the current chapter.
+	// A new entity is revealed in the current chapter, from either screen.
 	addEntity(
 		name: string,
 		typeId: string,
 		subtypeId: string | null = null,
-		details: { firstChapterId?: string; internalName?: string; notes?: string } = {}
+		details: { internalName?: string; notes?: string } = {}
 	): Entity {
 		const entity: Entity = {
 			id: newId('e'),
@@ -194,7 +273,7 @@ export class EntryStore {
 			typeId,
 			subtypeId,
 			isNew: true,
-			firstChapterId: details.firstChapterId ?? this.chapterId,
+			firstChapterId: this.chapterId,
 			internalName: details.internalName?.trim() || undefined,
 			notes: details.notes?.trim() || undefined
 		};

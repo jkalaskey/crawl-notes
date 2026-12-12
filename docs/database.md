@@ -172,7 +172,7 @@ The same trick works for chapter `sort_order` and for `number`.
 
 ### chapters
 
-**What it is for:** one row per chapter, including prologues and interludes. You enter the chapter list for each book yourself.
+**What it is for:** one row per chapter, including prologues and interludes. You enter the chapter list for each book yourself, and can add chapters from the entry form as you read.
 
 | Field        | What it holds                                              | Required? | Notes                                                                 |
 | ------------ | ---------------------------------------------------------- | --------- | --------------------------------------------------------------------- |

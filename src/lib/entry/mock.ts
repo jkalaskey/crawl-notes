@@ -206,16 +206,22 @@ export const relationshipTypes: RelationshipType[] = [
 ];
 
 export const entities: Entity[] = [
-	{ id: 'e1', name: 'Test Character', typeId: t('Character'), subtypeId: 's1' },
-	{ id: 'e2', name: 'Test Companion', typeId: t('Character') },
-	{ id: 'e3', name: '[Mob A]', typeId: t('Mob') },
-	{ id: 'e4', name: '[Location A]', typeId: t('Location') },
-	{ id: 'e5', name: '[Item A]', typeId: t('Item'), subtypeId: 's4' },
-	{ id: 'e6', name: '[Item B]', typeId: t('Item') },
-	{ id: 'e7', name: '[Stat A]', typeId: t('Stat') },
-	{ id: 'e8', name: '[Stat B]', typeId: t('Stat') },
-	{ id: 'e9', name: '[Spell A]', typeId: t('Spell') },
-	{ id: 'e10', name: '[Group A]', typeId: t('Party/Group') }
+	{
+		id: 'e1',
+		name: 'Test Character',
+		typeId: t('Character'),
+		subtypeId: 's1',
+		firstChapterId: 'b1-c1'
+	},
+	{ id: 'e2', name: 'Test Companion', typeId: t('Character'), firstChapterId: 'b1-c2' },
+	{ id: 'e3', name: '[Mob A]', typeId: t('Mob'), firstChapterId: 'b1-c1' },
+	{ id: 'e4', name: '[Location A]', typeId: t('Location'), firstChapterId: 'b1-c1' },
+	{ id: 'e5', name: '[Item A]', typeId: t('Item'), subtypeId: 's4', firstChapterId: 'b1-c4' },
+	{ id: 'e6', name: '[Item B]', typeId: t('Item'), firstChapterId: 'b1-c1' },
+	{ id: 'e7', name: '[Stat A]', typeId: t('Stat'), firstChapterId: 'b1-c1' },
+	{ id: 'e8', name: '[Stat B]', typeId: t('Stat'), firstChapterId: 'b1-c1' },
+	{ id: 'e9', name: '[Spell A]', typeId: t('Spell'), firstChapterId: 'b1-c4' },
+	{ id: 'e10', name: '[Group A]', typeId: t('Party/Group'), firstChapterId: 'b1-c1' }
 ];
 
 export const tags: Tag[] = [
