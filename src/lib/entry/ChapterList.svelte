@@ -38,6 +38,10 @@
 		<div class="meta">
 			<span class="chip">{store.kind(fact.kindId)?.name}</span>
 			<span class="subject">{subject?.name}</span>
+			<!-- A template's sentence already says "×5"; typed text might not. -->
+			{#if fact.body && fact.quantity && fact.quantity > 1}
+				<span class="chip">×{fact.quantity}</span>
+			{/if}
 			{#if subject?.isNew}<span class="chip new">New entity</span>{/if}
 			<span class="sync-state {fact.sync}">
 				{#if fact.sync === 'saving'}Saving…{:else if fact.sync === 'unsynced'}Not synced{/if}

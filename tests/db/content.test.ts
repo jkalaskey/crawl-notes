@@ -95,6 +95,7 @@ type FactInput = {
 	valueNumber?: number | null;
 	valueText?: string | null;
 	supersedes?: string | null;
+	quantity?: number | null;
 };
 
 /** Adds a fact (Kind "Description" unless given) and returns its ID and order. */
@@ -103,8 +104,8 @@ async function fact(tx: Transaction, input: FactInput) {
 		tx,
 		`insert into public.facts
 		   (entity_id, kind_id, related_entity_id, relationship_type_id, body,
-		    value_number, value_text, revealed_at_chapter_id, supersedes_fact_id)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		    value_number, value_text, revealed_at_chapter_id, supersedes_fact_id, quantity)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		 returning id, sequence`,
 		[
 			input.entityId,
@@ -115,7 +116,8 @@ async function fact(tx: Transaction, input: FactInput) {
 			input.valueNumber ?? null,
 			input.valueText ?? null,
 			input.chapterId,
-			input.supersedes ?? null
+			input.supersedes ?? null,
+			input.quantity ?? null
 		]
 	);
 }
@@ -302,6 +304,16 @@ describe('facts: rules about one row', () => {
 			).rejects.toThrow(error);
 		});
 	}
+
+	it('refuses a quantity below 1', async () => {
+		await expect(
+			asAdmin(async (tx) => {
+				const w = await world(tx);
+				const a = await entity(tx, w.seriesId, '[Mob A]', w.a1, 'Mob');
+				await fact(tx, { entityId: a, chapterId: w.a1, kind: 'Appears', quantity: 0 });
+			})
+		).rejects.toThrow(/facts_quantity_check/);
+	});
 
 	it('refuses a fact that supersedes itself', async () => {
 		await expect(
@@ -595,6 +607,17 @@ describe('fact_issues', () => {
 			statWrong: ['about_type_not_allowed', 'value_wrong_type'],
 			descriptionExtra: ['about_not_expected', 'value_not_expected']
 		});
+	});
+
+	it('flags a quantity only on a Kind that doesn’t use one', async () => {
+		const issues = await asAdmin(async (tx) => {
+			const w = await world(tx);
+			const a = await entity(tx, w.seriesId, '[Mob A]', w.a1, 'Mob');
+			const add = async (kind: string) =>
+				issuesFor(tx, (await fact(tx, { entityId: a, chapterId: w.a1, kind, quantity: 5 })).id);
+			return { appears: await add('Appears'), description: await add('Description') };
+		});
+		expect(issues).toEqual({ appears: [], description: ['quantity_not_expected'] });
 	});
 
 	it('flags relationship types the Kind doesn’t expect, or lacks', async () => {

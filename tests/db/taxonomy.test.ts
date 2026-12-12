@@ -288,7 +288,7 @@ describe('starting list', () => {
 			name_types: 2,
 			kinds: 20,
 			relationship_types: 8,
-			about_links: 12,
+			about_links: 14,
 			subject_links: 0,
 			tags: 0
 		});
@@ -310,6 +310,20 @@ describe('starting list', () => {
 				(select count(*)::int from public.kinds where adds_name) as new_name
 		`);
 		expect(rows[0]).toEqual({ type_change: 1, new_name: 1 });
+	});
+
+	it('turns on quantities for items, loot boxes, and mobs', async () => {
+		const names = async (sql: string) =>
+			(await db.query<{ name: string }>(sql)).rows.map((row) => row.name);
+		expect(
+			await names('select name from public.entity_types where comes_in_multiples order by name')
+		).toEqual(['Item', 'Loot box', 'Mob']);
+		expect(await names('select name from public.kinds where has_quantity order by name')).toEqual([
+			'Appears',
+			'Item gained',
+			'Item lost',
+			'Status change'
+		]);
 	});
 
 	it('has exactly one main name type', async () => {

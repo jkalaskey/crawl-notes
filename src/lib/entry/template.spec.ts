@@ -8,7 +8,8 @@ const base = {
 	valueText: null,
 	aboutName: null,
 	relationshipName: null,
-	previousNumber: null
+	previousNumber: null,
+	quantity: null
 };
 
 describe('factText', () => {
@@ -50,6 +51,17 @@ describe('factText', () => {
 				aboutName: '[B]'
 			})
 		).toBe('Relationship starts: [B]');
+	});
+
+	it('shows a quantity only when there is more than one', () => {
+		const gained = {
+			...base,
+			template: 'Item gained: {about} {quantity}',
+			aboutName: '[Loot box A]'
+		};
+		expect(factText({ ...gained, quantity: 5 })).toBe('Item gained: [Loot box A] ×5');
+		expect(factText({ ...gained, quantity: 1 })).toBe('Item gained: [Loot box A]');
+		expect(factText(gained)).toBe('Item gained: [Loot box A]');
 	});
 
 	it('does not expand placeholders inside a typed value', () => {

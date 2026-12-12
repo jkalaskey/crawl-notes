@@ -30,8 +30,11 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 | Name types, the "New name" Kind, main names for readers, `reader_names`           | Built  | Migration 9 (name_types)                |
 | Buff and Debuff as separate types                                                 | Built  | Migration 10 (split_buff_debuff)        |
 | No page or location on facts                                                      | Built  | Migration 11 (drop_fact_ref)            |
+| "Type change" Kind renamed to "Subject type change"                               | Built  | Migration 12 (rename_type_change_kind)  |
+| Class gained, Class lost, and Race Kinds                                          | Built  | Migration 13 (class_and_race_kinds)     |
+| Quantities on facts                                                               | Built  | Migration 14 (fact_quantity)            |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, and `drop_fact_ref` (migrations 7–11).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, `drop_fact_ref`, `rename_type_change_kind`, `class_and_race_kinds`, and `fact_quantity` (migrations 7–14).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -226,10 +229,11 @@ Every taxonomy table has `id`, `created_at` and `updated_at`, filled in automati
 
 What an entity can be: Character, Location, Item, and so on.
 
-| Field         | What it holds                     | Required? |
-| ------------- | --------------------------------- | --------- |
-| `name`        | The type's name                   | Yes       |
-| `description` | When to use it, in your own words | No        |
+| Field                | What it holds                                                                                        | Required?         |
+| -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| `name`               | The type's name                                                                                      | Yes               |
+| `description`        | When to use it, in your own words                                                                    | No                |
+| `comes_in_multiples` | Whether things of this type come several at once. On for Item, Loot box, and Mob in the starting list | Yes (default off) |
 
 #### entity_subtypes
 
@@ -259,6 +263,7 @@ What sort of fact a fact is: Description, Stat, Item gained and so on. Each Kind
 | `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                            | Yes (default off)    |
 | `changes_entity_type`     | Marks the "Subject type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
 | `adds_name`               | Marks the "New name" Kind, which also records a name. Found by this switch too                                                             | Yes (default off)    |
+| `has_quantity`            | Whether facts of this Kind can have a quantity. On for Item gained, Item lost, Appears, and Status change in the starting list (see "Quantities" below)    | Yes (default off)    |
 | `text_template`           | A sentence template, such as `Status change: {value}`, so facts of this Kind don't need typing (see "Sentence templates" below)            | No                   |
 
 Rules:
@@ -294,7 +299,7 @@ Which Kinds the entry form offers for a subject of a given type. Each row links 
 
 #### kind_related_entity_types
 
-Which entity types the "About" picker offers for a Kind. Same shape and same rule: no rows means the picker offers every type. The starting list links Stat → Stat, Ability gained and Ability level → Spell or Skill, Item gained and Item lost → Item, and Achievement earned → Achievement or Title. The relationship Kinds have no rows, so they can point at anything.
+Which entity types the "About" picker offers for a Kind. Same shape and same rule: no rows means the picker offers every type. The starting list links Stat → Stat, Ability gained and Ability level → Spell or Skill, Item gained and Item lost → Item or Loot box, Class gained and Class lost → Class, Race → Race, and Achievement earned → Achievement or Title. The relationship Kinds have no rows, so they can point at anything.
 
 Deleting a Kind or an entity type also removes its rows in both linking tables. Kinds, types, relationship types, and tags that are in use can't be deleted: the save is refused with a `foreign key` error. Rename or merge them instead.
 
@@ -357,6 +362,7 @@ One claim about an entity, in your words.
 | `body`                   | The fact, in your words. Never quoted book text. Can be left empty when the Kind has a template | Only without a template |
 | `value_number`           | A number value, such as a stat                                                                  | No                      |
 | `value_text`             | A text value, such as a status                                                                  | No                      |
+| `quantity`               | How many this fact is about, such as 5 loot boxes gained. Empty counts as 1                     | No                      |
 | `revealed_at_chapter_id` | The chapter where it's revealed                                                                 | Yes                     |
 | `sequence`               | Its place in the chapter's list, across all entities                                            | Filled in for you       |
 | `supersedes_fact_id`     | The older fact this one replaces inside the story (a retcon or a lie revealed)                  | No                      |
@@ -368,6 +374,7 @@ Rules the database enforces:
 - `facts_relationship_needs_related_entity`: a relationship type needs an About entity.
 - `facts_one_value`: at most one of the two value fields.
 - `facts_not_superseding_itself`: a fact can't replace itself.
+- `facts_quantity_check`: a quantity is a whole number, 1 or more.
 - `facts_chapter_sequence_key`: no two facts share a place in a chapter. Leave `sequence` empty and the fact goes to the end of its chapter. Move a fact to another chapter and it goes to the end of that one.
 - A fact can't be deleted while a newer fact replaces it. Remove the link first.
 
@@ -386,6 +393,7 @@ Facts that need attention, one row per problem: `fact_id` and an `issue` code. I
 | `value_missing`             | The Kind requires a value and there isn't one            |
 | `value_not_expected`        | There's a value but the Kind has no value field          |
 | `value_wrong_type`          | A number where the Kind wants text, or the reverse       |
+| `quantity_not_expected`     | There's a quantity but the Kind doesn't use one          |
 | `about_missing`             | The Kind needs an About entity and there isn't one       |
 | `about_not_expected`        | There's an About entity the Kind doesn't use             |
 | `about_type_not_allowed`    | The About entity's newest type isn't one the Kind allows |
@@ -409,11 +417,23 @@ A Kind can have a `text_template`. A fact of that Kind can leave `body` empty, a
 | `{value}`        | The value field: "Unconscious", "10" (whole numbers without trailing zeros)                                                                                |
 | `{about}`        | The About entity's name                                                                                                                                    |
 | `{relationship}` | The relationship type, from the subject's side: "mentor of"                                                                                                |
+| `{quantity}`     | "×5", or nothing when there's only one                                                                                                                     |
 | `{change}`       | "raises to", "lowers to", or "stays at", compared with the previous value for the same subject, Kind, and About entity. "is" when there's no earlier value |
 
 Starting templates (edit them freely): Status change, Stat, Level, Ability gained, Ability level, Item gained, Item lost, Achievement earned, Relationship starts, and Relationship ends. Kinds about writing, like Description and Trait, have none.
 
 **Why built on read, not saved:** a saved sentence would freeze names. "Item gained: {about}" saved today would use the item's name as you know it, which could be a secret name a Book 1 reader mustn't see. Built on read, you see each entity by its display name (the `fact_texts` view), and readers see only names they've reached. Renames and template edits show up everywhere at once. `{change}` also compares only with values the reader has seen, so skipping a side story can change "lowers to" into "raises to".
+
+#### Quantities
+
+Some things come several at once: five loot boxes, three mobs. The form shows a Quantity field when two switches are both on:
+
+1. The Kind's `has_quantity`.
+2. `comes_in_multiples` on the type of the thing being counted. That's the About entity ("gains 5 of [Item A]"), or the subject when the Kind has no About entity ("5 of [Mob A] appear"). So "Appears" and "Status change" ask for a quantity for a mob, but not for a character.
+
+**A quantity is not a value.** `value_number` says what a number is now: "Level is 10". `quantity` says how many this one fact adds or takes away: 5 more.
+
+**Totals are never stored.** Gained 5, then lost 3, leaves 2: that's worked out from the facts each time, so correcting a fact corrects the total, and a reader's total only counts chapters they've reached. The reader app shows it (Phase 7).
 
 #### Grouped facts
 
@@ -560,7 +580,7 @@ Each takes the reader's chapter (`at_chapter`) instead of a position number. The
 | `reader_names(at_chapter, side_books_read)`         | Every name of each visible entity that the reader has reached, oldest first, with its name type and whether it's a main name. For "also known as" lists. Includes the name `reader_entities` shows, so the app leaves that one out                                                                            |
 | `reader_search(at_chapter, query, side_books_read)` | Up to 20 suggestions, matching only names the reader has reached. Shows the current name plus the name that matched, which may be an older alias                                                                                                                                                              |
 
-Merged entities never appear. Derived state like an inventory is worked out by the app from `reader_facts` (gains minus losses), so it can only use visible facts.
+Merged entities never appear. Derived state like an inventory is worked out by the app from `reader_facts` (gains minus losses, using each fact's `quantity`), so it can only use visible facts.
 
 **How they're safe:** readers have no access to the tables, so these functions run with their owner's access ("security definer") and do the filtering themselves. That makes the filtering the only guard, which is why every rule is tested. Each safeguard was also deliberately broken once to confirm a test catches it.
 

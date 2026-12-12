@@ -62,3 +62,25 @@ describe('recent subjects', () => {
 		expect([...ids(store)].sort()).toEqual(store.entities.map((e) => e.id).sort());
 	});
 });
+
+// Both switches have to be on: the Kind's, and the type's of what's counted.
+describe('quantity', () => {
+	const store = new EntryStore();
+	const takes = (kindId: string, subjectId: string, aboutId: string | null = null) =>
+		store.takesQuantity(store.kind(kindId), store.entity(subjectId), store.entity(aboutId));
+
+	it('goes by the About entity when the Kind has one', () => {
+		expect(takes('k-Item gained', 'e1', 'e5')).toBe(true); // an item
+		expect(takes('k-Item gained', 'e1', 'e11')).toBe(true); // a loot box
+		expect(takes('k-Item gained', 'e1')).toBe(true); // not picked yet
+		expect(takes('k-Stat', 'e1', 'e7')).toBe(false);
+	});
+
+	it('goes by the subject when the Kind has no About', () => {
+		expect(takes('k-Appears', 'e3')).toBe(true); // a mob
+		expect(takes('k-Appears', 'e1')).toBe(false); // a character
+		expect(takes('k-Status change', 'e3')).toBe(true);
+		expect(takes('k-Status change', 'e1')).toBe(false);
+		expect(takes('k-Description', 'e3')).toBe(false);
+	});
+});

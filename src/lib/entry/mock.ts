@@ -62,7 +62,11 @@ const typeNames = [
 	'AI',
 	'System'
 ];
-export const entityTypes: EntityType[] = typeNames.map((name) => ({ id: `t-${name}`, name }));
+export const entityTypes: EntityType[] = typeNames.map((name) => ({
+	id: `t-${name}`,
+	name,
+	comesInMultiples: ['Item', 'Loot box', 'Mob'].includes(name)
+}));
 
 const t = (name: string) => `t-${name}`;
 
@@ -88,6 +92,7 @@ function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind
 		needsRelationshipType: false,
 		changesEntityType: false,
 		addsName: false,
+		hasQuantity: false,
 		textTemplate: null,
 		subjectTypeIds: [],
 		aboutTypeIds: [],
@@ -104,7 +109,8 @@ export const kinds: Kind[] = [
 		'Dies, transforms, is destroyed, is promoted and so on. Class and race changes use their own Kinds',
 		{
 			valueType: 'text',
-			textTemplate: 'Status change: {value}'
+			hasQuantity: true,
+			textTemplate: 'Status change: {value} {quantity}'
 		}
 	),
 	kind('Stat', "A stat's value at this point", {
@@ -152,13 +158,15 @@ export const kinds: Kind[] = [
 	}),
 	kind('Item gained', 'Acquires an item', {
 		needsRelatedEntity: true,
-		aboutTypeIds: [t('Item')],
-		textTemplate: 'Item gained: {about}'
+		hasQuantity: true,
+		aboutTypeIds: [t('Item'), t('Loot box')],
+		textTemplate: 'Item gained: {about} {quantity}'
 	}),
 	kind('Item lost', 'Loses, uses up or gives away an item', {
 		needsRelatedEntity: true,
-		aboutTypeIds: [t('Item')],
-		textTemplate: 'Item lost: {about}'
+		hasQuantity: true,
+		aboutTypeIds: [t('Item'), t('Loot box')],
+		textTemplate: 'Item lost: {about} {quantity}'
 	}),
 	kind('Relationship starts', 'A relationship or membership begins', {
 		needsRelatedEntity: true,
@@ -176,7 +184,7 @@ export const kinds: Kind[] = [
 		textTemplate: 'Achievement earned: {about}'
 	}),
 	kind('Rule', 'How a spell, item, system or mechanic works'),
-	kind('Appears', 'Notable appearance, useful for "first seen"'),
+	kind('Appears', 'Notable appearance, useful for "first seen"', { hasQuantity: true }),
 	kind(
 		'Subject type change',
 		"The subject's type changes or is revealed. Also records the new type",
@@ -221,7 +229,14 @@ export const entities: Entity[] = [
 	{ id: 'e7', name: '[Stat A]', typeId: t('Stat'), firstChapterId: 'b1-c1' },
 	{ id: 'e8', name: '[Stat B]', typeId: t('Stat'), firstChapterId: 'b1-c1' },
 	{ id: 'e9', name: '[Spell A]', typeId: t('Spell'), firstChapterId: 'b1-c4' },
-	{ id: 'e10', name: '[Group A]', typeId: t('Party/Group'), firstChapterId: 'b1-c1' }
+	{ id: 'e10', name: '[Group A]', typeId: t('Party/Group'), firstChapterId: 'b1-c1' },
+	{
+		id: 'e11',
+		name: '[Loot box A]',
+		typeId: t('Loot box'),
+		subtypeId: 's6',
+		firstChapterId: 'b1-c2'
+	}
 ];
 
 export const tags: Tag[] = [
@@ -249,6 +264,7 @@ function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequ
 		body: null,
 		valueNumber: null,
 		valueText: null,
+		quantity: null,
 		tagIds: [],
 		parentFactId: null,
 		sync: 'saved',
@@ -263,6 +279,7 @@ export const facts: Fact[] = [
 		entityId: 'e1',
 		kindId: 'k-Item gained',
 		relatedEntityId: 'e5',
+		quantity: 1,
 		tagIds: ['g1']
 	}),
 	fact({

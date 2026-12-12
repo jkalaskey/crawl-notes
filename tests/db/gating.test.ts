@@ -146,6 +146,7 @@ type FactRow = {
 	fact_id: string;
 	related_entity_id: string | null;
 	kind_name: string;
+	quantity: number | null;
 	supersedes_fact_id: string | null;
 	superseded_by_fact_id: string | null;
 };
@@ -383,15 +384,35 @@ describe('rule 4: facts that point at another entity need both visible', () => {
 
 describe('rule 5: derived state comes from visible facts only', () => {
 	// What the app will do for an inventory: gains minus losses, per item.
-	async function inventoryAt(chapter: string) {
+	// No quantity counts as one.
+	async function totalsAt(chapter: string, tx: PGlite | Transaction = db) {
 		const tally = new Map<string, number>();
-		for (const row of await factsAt(chapter)) {
+		for (const row of await factsAt(chapter, [], tx)) {
 			if (!row.related_entity_id) continue;
 			const change = { 'Item gained': 1, 'Item lost': -1 }[row.kind_name] ?? 0;
-			tally.set(row.related_entity_id, (tally.get(row.related_entity_id) ?? 0) + change);
+			const before = tally.get(row.related_entity_id) ?? 0;
+			tally.set(row.related_entity_id, before + change * (row.quantity ?? 1));
 		}
-		return [...tally].filter(([, count]) => count > 0).map(([item]) => item);
+		return tally;
 	}
+
+	async function inventoryAt(chapter: string) {
+		return [...(await totalsAt(chapter))].filter(([, count]) => count > 0).map(([item]) => item);
+	}
+
+	it('adds up quantities: 5 gained and 3 lost leaves 2, once the loss is reached', async () => {
+		const totals = await db.transaction(async (tx) => {
+			await tx.query('update public.facts set quantity = 5 where id = $1', [FACT.gain]);
+			await tx.query('update public.facts set quantity = 3 where id = $1', [FACT.lose]);
+			const result = {
+				beforeLoss: (await totalsAt(CH.b1c2, tx)).get(ENT.item),
+				afterLoss: (await totalsAt(CH.b2c1, tx)).get(ENT.item)
+			};
+			await tx.rollback();
+			return result;
+		});
+		expect(totals).toEqual({ beforeLoss: 5, afterLoss: 2 });
+	});
 
 	it('has the item after gaining it, and not after losing it', async () => {
 		expect(await inventoryAt(CH.b1c1)).toEqual([]);

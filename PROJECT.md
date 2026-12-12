@@ -64,7 +64,7 @@ A personal, spoiler-free encyclopedia for the _Dungeon Crawler Carl_ series. Unl
 
 Names are unique ignoring case and extra spaces, including runs of spaces in the middle (`private.normalize_name(name)`).
 
-- `entity_types`: name, description.
+- `entity_types`: name, description, `comes_in_multiples` (true/false; on for Item, Loot box, and Mob). Things of this type can come several at once, so facts about them can have a quantity.
 - `entity_subtypes`: entity_type_id, name, description. A finer kind within one type (Character → Native, Item → Consumable, Loot box → Bronze). Names are unique within a type; two types can each have a sub-type with the same name. Kinds follow the type, not the sub-type.
 - `name_types`: name, description, `is_main_name` (true/false). What sort of name a name is (Name, Nickname). A name whose type has `is_main_name` on is the subject's name, and readers see the newest one; other names, like nicknames, are listed as "also known as" and never replace it. The app finds main names by this switch, never by the type's name.
 - `kinds`: name, description, and:
@@ -74,7 +74,8 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
   - `needs_relationship_type`: true/false. Shows the relationship type picker. Requires `needs_related_entity`.
   - `changes_entity_type`: true/false. Marks the one "Subject type change" Kind, so the app finds it by this switch and never by its name.
   - `adds_name`: true/false. Marks the one "New name" Kind, found the same way. A Kind can't have both switches on.
-  - `text_template` (optional): a sentence such as `Status change: {value}`, with placeholders `{value}`, `{about}`, `{relationship}`, and `{change}` ("raises to", "lowers to", "stays at", or "is"). Facts of the Kind can then leave `body` empty. The sentence is built each time it's read, never saved, so readers only see names they've reached and renames update everywhere.
+  - `has_quantity`: true/false. Facts of this Kind can have a quantity (on for Item gained, Item lost, Appears, and Status change). The form shows Quantity when the thing being counted is also of a type that comes in multiples: the About entity, or the subject for a Kind with no About.
+  - `text_template` (optional): a sentence such as `Status change: {value}`, with placeholders `{value}`, `{about}`, `{relationship}`, `{quantity}` ("×5", or nothing for one), and `{change}` ("raises to", "lowers to", "stays at", or "is"). Facts of the Kind can then leave `body` empty. The sentence is built each time it's read, never saved, so readers only see names they've reached and renames update everywhere.
 - `kind_entity_types`: which Kinds apply to which subject entity types. Decides which Kinds the form offers. No rows for a Kind means it's offered for every type; adding rows narrows it. The starting list has none, so every Kind starts out available everywhere.
 - `kind_related_entity_types`: which entity types the "About" picker offers for a Kind (for example, Stat → only Stat entities). No rows means any type.
 - `relationship_types`: name, `inverse_name` ("mentor of" / "mentored by"), `is_symmetric` ("allied with"), description. A symmetric type has no inverse name; any other type needs one.
@@ -92,6 +93,7 @@ Names are unique ignoring case and extra spaces, including runs of spaces in the
   - `relationship_type_id` (optional): needs a related entity.
   - `body`: the fact in Justin's words, one sentence or several. Rumors and hints are expressed in the wording ("It's rumored that…"). Optional when the Kind has a template; typed text wins over the template.
   - `value_number` (`numeric`) or `value_text` (optional, never both).
+  - `quantity` (optional, a whole number, 1 or more): how many this one fact is about, such as 5 loot boxes gained. Empty counts as 1. A value says what a number is now; a quantity says how many more or fewer. Running totals (gained 5, lost 3, so 2 left) are calculated from the facts, never stored.
   - `revealed_at_chapter_id`.
   - `sequence`: order within the chapter, so "gains X" then "loses X" in the same chapter adds up correctly. Set automatically in the order facts are logged; Justin only touches it (drag to reorder) if he logs something out of order.
   - `supersedes_fact_id` (optional): points from the **newer** fact to the older one it replaces. Logging a correction is a single new row; the older fact isn't touched.
@@ -158,13 +160,13 @@ Matching ignores case and extra spaces, plus fuzzy matching (the Postgres `pg_tr
 | Class lost          | Loses a class. For a class change, log Class lost and Class gained together (grouped)                  | No            | Class             |
 | Ability gained      | Gains a spell or skill                                                                                 | No            | Spell/Skill       |
 | Ability level       | A spell's or skill's level at this point                                                               | Number        | Spell/Skill       |
-| Item gained         | Acquires an item                                                                                       | No            | Item              |
-| Item lost           | Loses, uses up or gives away an item                                                                   | No            | Item              |
+| Item gained         | Acquires an item or loot box, with a quantity                                                          | No            | Item/Loot box     |
+| Item lost           | Loses, uses up or gives away an item or loot box, with a quantity                                      | No            | Item/Loot box     |
 | Relationship starts | A relationship or membership begins                                                                    | No            | Any + type        |
 | Relationship ends   | A relationship or membership ends                                                                      | No            | Any + type        |
 | Achievement earned  | Earns an achievement or title                                                                          | No            | Achievement/Title |
 | Rule                | How a spell, item, system or mechanic works                                                            | No            | No                |
-| Appears             | Notable appearance, useful for "first seen"                                                            | No            | No                |
+| Appears             | Notable appearance, useful for "first seen". For a mob, with a quantity                                | No            | No                |
 | Subject type change | The subject's type changes or is revealed. Also records the new type (see "Changing an entity's type") | No            | No                |
 | New name            | A new name, nickname, or other name is revealed. Also records the name (see "Adding a name")           | No            | No                |
 
@@ -195,7 +197,7 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - Adding chapters while reading: on a book's last chapter, a "+ Chapter N" button adds the next numbered chapter and moves to it. The chapter picker can also add a chapter with any label ("Interlude 2"). New chapters go at the end of the book; inserting one earlier belongs to the cleanup tools. The picker can remove a book's last chapter while nothing points at it, to undo adding one by mistake.
 - Subject first. The form shows only the Kinds for the subject's entity type, then the fields the picked Kind uses, then the fact text and tags. The Subject is a typeahead; creating a new entity happens inline (type a name, press Enter, pick a type, then an optional sub-type if the type has any). Before anything is typed, the list shows the 8 most recently used subjects and how many more there are ("3 more. Type to search.").
 - Which Kinds apply to a type can be changed from the Kind picker ("Edit list"). New Kinds can be added inline with a duplicate check, and apply to the subject's type.
-- Conditional fields: Value and About appear only when the Kind needs them. The Subject type change Kind adds New type and an optional New sub-type; the New name Kind adds Name and Name type (with "+ New name type").
+- Conditional fields: Value and About appear only when the Kind needs them. Quantity appears next to About for things that come in multiples, and starts at 1. The Subject type change Kind adds New type and an optional New sub-type; the New name Kind adds Name and Name type (with "+ New name type").
 - Sentence templates: when the Kind has a `text_template`, the fact text is optional. The form shows a live preview of the sentence it will make ("Status change: Unconscious", "Stat: Dexterity raises to 10") and still lets Justin type his own text instead.
 - Grouped facts: a way to log facts that happen at the same time because of one action under a lead fact (for example, an "add a related fact" action on a saved fact). Grouped facts inherit the lead's chapter and can be about other entities. The "This chapter" list shows them under their lead.
 - Fact tags (with a duplicate check).
@@ -221,7 +223,7 @@ Reference mockup (desktop): the design canvas "DCC companion — fact entry tool
 6. **Backups:** a scheduled export (SQL and CSV) to a place Justin controls.
 7. **Reader prototype (web):** position picker, entity card, growing bio, relationships, stat chart, all gated. Justin designs these screens himself. No reader UI code until he approves his design.
    - **Layouts by entity type.** Each entity type gets the layout that suits it. A Character opens as a character sheet in the style of a classic tabletop RPG sheet: a header (name, level, race, class, and status), stats, equipment, spells and skills, achievements and titles, allies and groups, and personality and backstory. Other types get their own layouts (for example, a smaller card for Items), and types without one get the plain fact list. Which layout a type uses is set in the data, not in code.
-   - **Sheet sections come from Kind settings.** Each Kind gets a setting that says which sheet section it feeds and whether the section shows the latest value (Level, Stat) or a running list (Item gained minus Item lost). The app never finds a section's facts by Kind name. This setting is a Phase 7 migration, added once the design shows which sections exist.
+   - **Sheet sections come from Kind settings.** Each Kind gets a setting that says which sheet section it feeds and whether the section shows the latest value (Level, Stat) or a running list (Item gained minus Item lost). A running list adds up quantities and shows how many are left (gained 5, lost 3: 2 left), and drops anything that reaches zero. The app never finds a section's facts by Kind name. This setting is a Phase 7 migration, added once the design shows which sections exist.
    - **No empty slots.** A section, field, or stat box appears only once a visible fact fills it. A blank "Class" field would tell a reader a class is coming.
    - **Original look.** The sheet borrows the genre, not any published game's sheet layout or art.
 8. **Native app decision:** based on the prototype, decide between a native app and an installable web app.

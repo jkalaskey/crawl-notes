@@ -52,6 +52,16 @@
 		kind?.valueType === 'text' && draft.valueInput.trim() !== '' ? draft.valueInput.trim() : null
 	);
 
+	// Shown for things that come several at once, like items and mobs.
+	const showsQuantity = $derived(store.takesQuantity(kind, subject, about));
+
+	// A whole number, 1 or more. Anything else is null, and validate() says so.
+	const quantity = $derived(
+		showsQuantity && /^\d+$/.test(draft.quantityInput.trim()) && Number(draft.quantityInput) > 0
+			? Number(draft.quantityInput)
+			: null
+	);
+
 	const previous = $derived(
 		subject && kind?.valueType === 'number'
 			? store.previousValue(subject.id, kind.id, draft.aboutId)
@@ -68,7 +78,8 @@
 					valueText,
 					aboutName: about?.name ?? null,
 					relationshipName: relationship?.name ?? null,
-					previousNumber: previous?.value ?? null
+					previousNumber: previous?.value ?? null,
+					quantity
 				})
 			: null
 	);
@@ -116,6 +127,7 @@
 			addingNameType = false;
 		}
 		if (!kind || kind.valueType === 'none') draft.valueInput = '';
+		if (!showsQuantity) draft.quantityInput = '1';
 	});
 
 	function validate() {
@@ -127,6 +139,7 @@
 		if (kind?.needsRelatedEntity && !about) e.about = 'This Kind needs an entity to point at.';
 		if (kind?.needsRelationshipType && !draft.relationshipTypeId)
 			e.relationship = 'Pick a relationship.';
+		if (showsQuantity && quantity === null) e.quantity = 'Enter a whole number, 1 or more.';
 		if (kind?.changesEntityType && !draft.newTypeId) e.newType = 'Pick the new type.';
 		// Keeping the same type is fine when the sub-type changes.
 		else if (
@@ -169,6 +182,7 @@
 			body: draft.body.trim() || null,
 			valueNumber,
 			valueText,
+			quantity,
 			tagIds: [...draft.tagIds],
 			parentFactId: leadId
 		});
@@ -239,7 +253,7 @@
 			</div>
 
 			{#if kind}
-				{#if kind && (kind.needsRelatedEntity || kind.valueType !== 'none' || kind.changesEntityType || kind.addsName)}
+				{#if kind.needsRelatedEntity || kind.valueType !== 'none' || kind.changesEntityType || kind.addsName || showsQuantity}
 					<div class="details">
 						{#if kind.needsRelationshipType}
 							<div class="field" data-field="relationship">
@@ -272,6 +286,27 @@
 									describedby="about-error"
 								/>
 								{#if errors.about}<p class="error" id="about-error">{errors.about}</p>{/if}
+							</div>
+						{/if}
+
+						{#if showsQuantity}
+							<div class="field" data-field="quantity">
+								<label class="label" for="quantity">Quantity</label>
+								<!-- Starts at 1, selected on focus so typing replaces it. -->
+								<input
+									id="quantity"
+									class="input number"
+									type="text"
+									inputmode="numeric"
+									bind:value={draft.quantityInput}
+									onfocus={(e) => e.currentTarget.select()}
+									aria-invalid={!!errors.quantity}
+									aria-describedby="quantity-error"
+									autocomplete="off"
+								/>
+								{#if errors.quantity}
+									<p class="error" id="quantity-error">{errors.quantity}</p>
+								{/if}
 							</div>
 						{/if}
 

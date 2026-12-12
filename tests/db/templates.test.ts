@@ -61,15 +61,16 @@ async function fact(
 		text?: string | null;
 		body?: string | null;
 		parent?: string | null;
+		quantity?: number | null;
 	}
 ) {
 	const { rows } = await tx.query<{ id: string }>(
 		`insert into public.facts
 		   (entity_id, kind_id, related_entity_id, relationship_type_id, body,
-		    value_number, value_text, revealed_at_chapter_id, parent_fact_id)
+		    value_number, value_text, revealed_at_chapter_id, parent_fact_id, quantity)
 		 select $1, k.id, $3,
 		        (select id from public.relationship_types where name = $4),
-		        $5, $6, $7, $8, $9
+		        $5, $6, $7, $8, $9, $10
 		 from public.kinds k where k.name = $2
 		 returning id`,
 		[
@@ -81,7 +82,8 @@ async function fact(
 			input.number ?? null,
 			input.text ?? null,
 			input.chapterId,
-			input.parent ?? null
+			input.parent ?? null,
+			input.quantity ?? null
 		]
 	);
 	return rows[0].id;
@@ -200,6 +202,42 @@ describe('templates', () => {
 			return authorText(tx, factId);
 		});
 		expect(text).toBe('Picks up [Secret Sword]');
+	});
+
+	it('shows the quantity only when there is more than one', async () => {
+		const texts = await asUser(db, adminId, async (tx) => {
+			const result = [];
+			for (const quantity of [5, 1, null]) {
+				const factId = await fact(tx, {
+					kind: 'Item gained',
+					chapterId: CH.b1c1,
+					about: ENT.sword,
+					quantity
+				});
+				result.push(await authorText(tx, factId));
+			}
+			return result;
+		});
+		expect(texts).toEqual([
+			'Item gained: [Secret Sword] ×5',
+			'Item gained: [Secret Sword]',
+			'Item gained: [Secret Sword]'
+		]);
+	});
+
+	it('shows the quantity after a status, for several mobs at once', async () => {
+		const text = await asUser(db, adminId, async (tx) =>
+			authorText(
+				tx,
+				await fact(tx, {
+					kind: 'Status change',
+					chapterId: CH.b1c1,
+					text: '[Status A]',
+					quantity: 3
+				})
+			)
+		);
+		expect(text).toBe('Status change: [Status A] ×3');
 	});
 
 	it('flags a fact with no text and no template', async () => {

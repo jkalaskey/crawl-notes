@@ -35,6 +35,7 @@ const emptyFactDraft = () => ({
 	newName: '',
 	newNameTypeId: '',
 	valueInput: '',
+	quantityInput: '1', // most things come one at a time
 	body: '',
 	tagIds: [] as string[]
 });
@@ -246,7 +247,7 @@ export class EntryStore {
 
 	// Adds an entity type (the New subject screen's "+ New type").
 	addType(name: string) {
-		const type = { id: newId('t'), name: name.trim() };
+		const type = { id: newId('t'), name: name.trim(), comesInMultiples: false };
 		this.entityTypes.push(type);
 		return type;
 	}
@@ -276,6 +277,18 @@ export class EntryStore {
 
 	kind(id: string | null) {
 		return this.kinds.find((k) => k.id === id) ?? null;
+	}
+
+	// Whether a fact can have a quantity. The Kind has to allow one, and the
+	// thing being counted has to be of a type that comes in multiples. That's
+	// the About entity for a Kind that has one ("gains 5 of [Item A]"), or the
+	// subject for a Kind that doesn't ("5 of [Mob A] appear"). Until About is
+	// picked, the Kind alone decides.
+	takesQuantity(kind: Kind | null, subject: Entity | null, about: Entity | null) {
+		if (!kind?.hasQuantity) return false;
+		const counted = kind.needsRelatedEntity ? about : subject;
+		if (!counted) return true;
+		return this.entityTypes.find((t) => t.id === counted.typeId)?.comesInMultiples ?? false;
 	}
 
 	// The last earlier value for the same subject, Kind and About entity.
@@ -324,7 +337,8 @@ export class EntryStore {
 				aboutName: this.entity(fact.relatedEntityId)?.name ?? null,
 				relationshipName:
 					this.relationshipTypes.find((r) => r.id === fact.relationshipTypeId)?.name ?? null,
-				previousNumber: previous?.value ?? null
+				previousNumber: previous?.value ?? null,
+				quantity: fact.quantity
 			}) ?? ''
 		);
 	}
@@ -383,6 +397,7 @@ export class EntryStore {
 			needsRelationshipType: false,
 			changesEntityType: false,
 			addsName: false,
+			hasQuantity: false,
 			textTemplate: null,
 			subjectTypeIds: [subjectTypeId],
 			aboutTypeIds: []

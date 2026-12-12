@@ -16,7 +16,9 @@ export type Chapter = {
 	label: string; // "1", "Prologue", "Interlude 2"
 };
 
-export type EntityType = { id: string; name: string };
+// comesInMultiples: things of this type can come several at once (items,
+// mobs), so a Kind with a quantity shows the Quantity field for them.
+export type EntityType = { id: string; name: string; comesInMultiples: boolean };
 
 // What sort of name a name is: Name, Nickname… isMainName decides how
 // readers see it: as the subject's name, or under "also known as".
@@ -48,6 +50,7 @@ export type Kind = {
 	needsRelationshipType: boolean;
 	changesEntityType: boolean;
 	addsName: boolean; // the "New name" Kind: saving also records a name
+	hasQuantity: boolean; // can have a quantity, for types that come in multiples
 	textTemplate: string | null;
 	subjectTypeIds: string[]; // empty = offered for every type
 	aboutTypeIds: string[]; // empty = About picker offers every type
@@ -80,6 +83,7 @@ export type Fact = {
 	body: string | null; // null when the Kind's template makes the sentence
 	valueNumber: number | null;
 	valueText: string | null;
+	quantity: number | null; // how many at once; null when the Kind doesn't use it
 	tagIds: string[];
 	parentFactId: string | null;
 	sync: SyncState;

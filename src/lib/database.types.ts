@@ -401,6 +401,7 @@ export type Database = {
 			};
 			entity_types: {
 				Row: {
+					comes_in_multiples: boolean;
 					created_at: string;
 					description: string | null;
 					id: string;
@@ -409,6 +410,7 @@ export type Database = {
 				};
 				ComputedFields: never;
 				Insert: {
+					comes_in_multiples?: boolean;
 					created_at?: string;
 					description?: string | null;
 					id?: string;
@@ -416,6 +418,7 @@ export type Database = {
 					updated_at?: string;
 				};
 				Update: {
+					comes_in_multiples?: boolean;
 					created_at?: string;
 					description?: string | null;
 					id?: string;
@@ -486,6 +489,7 @@ export type Database = {
 					id: string;
 					kind_id: string;
 					parent_fact_id: string | null;
+					quantity: number | null;
 					related_entity_id: string | null;
 					relationship_type_id: string | null;
 					revealed_at_chapter_id: string;
@@ -503,6 +507,7 @@ export type Database = {
 					id?: string;
 					kind_id: string;
 					parent_fact_id?: string | null;
+					quantity?: number | null;
 					related_entity_id?: string | null;
 					relationship_type_id?: string | null;
 					revealed_at_chapter_id: string;
@@ -519,6 +524,7 @@ export type Database = {
 					id?: string;
 					kind_id?: string;
 					parent_fact_id?: string | null;
+					quantity?: number | null;
 					related_entity_id?: string | null;
 					relationship_type_id?: string | null;
 					revealed_at_chapter_id?: string;
@@ -701,6 +707,7 @@ export type Database = {
 					changes_entity_type: boolean;
 					created_at: string;
 					description: string | null;
+					has_quantity: boolean;
 					id: string;
 					name: string;
 					needs_related_entity: boolean;
@@ -716,6 +723,7 @@ export type Database = {
 					changes_entity_type?: boolean;
 					created_at?: string;
 					description?: string | null;
+					has_quantity?: boolean;
 					id?: string;
 					name: string;
 					needs_related_entity?: boolean;
@@ -730,6 +738,7 @@ export type Database = {
 					changes_entity_type?: boolean;
 					created_at?: string;
 					description?: string | null;
+					has_quantity?: boolean;
 					id?: string;
 					name?: string;
 					needs_related_entity?: boolean;
@@ -922,6 +931,7 @@ export type Database = {
 					kind_id: string;
 					kind_name: string;
 					parent_fact_id: string;
+					quantity: number;
 					related_entity_id: string;
 					relationship_inverse_name: string;
 					relationship_name: string;
