@@ -33,8 +33,9 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 | "Type change" Kind renamed to "Subject type change"                               | Built  | Migration 12 (rename_type_change_kind)  |
 | Class gained, Class lost, and Race Kinds                                          | Built  | Migration 13 (class_and_race_kinds)     |
 | Quantities on facts                                                               | Built  | Migration 14 (fact_quantity)            |
+| `author_settings` table, and the functions the entry form saves with              | Built  | Migration 15 (save_functions)           |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, `drop_fact_ref`, `rename_type_change_kind`, `class_and_race_kinds`, and `fact_quantity` (migrations 7–14).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, `drop_fact_ref`, `rename_type_change_kind`, `class_and_race_kinds`, `fact_quantity`, and `save_functions` (migrations 7–15).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -61,6 +62,10 @@ Rules the database enforces:
 - Nobody can add, change or delete admin rows through the app. Rows are added by hand in the Supabase SQL Editor (see `README.md`, step 8).
 - A signed-in user can see only their own admin row. That is how the app can ask "am I an admin?".
 - Logged-out visitors cannot touch the table at all.
+
+### author_settings
+
+**What it is for:** remembering the chapter you're on in the entry form, so your phone and desktop agree. One row per author: `user_id` and `current_chapter_id`. You can only see and change your own. Removing the chapter empties `current_chapter_id`, and the app then starts at the first chapter. Changes aren't recorded in `audit_log`, because they aren't content.
 
 ### audit_log
 
@@ -454,6 +459,31 @@ You merge entities yourself, from the Phase 4 cleanup tools. The database never 
 - An entity can't be merged into itself, even through a chain of merges, or into an entity from another series.
 
 Fuzzy-matching indexes on entity names and fact text power the "did you mean…" warnings.
+
+### Save functions
+
+The entry form never writes to the tables directly. It calls one **function** (a named piece of code stored in the database) per thing it saves.
+
+| Function              | What it does                                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `save_fact`           | Adds a fact and its tags, plus the new type or new name for the two Kinds that record one                              |
+| `save_entity`         | Adds a subject with its first name and type                                                                            |
+| `add_chapter`         | Adds a chapter at the end of a book                                                                                    |
+| `remove_chapter`      | Removes a chapter, unless something points at it                                                                       |
+| `set_current_chapter` | Remembers the chapter you're on                                                                                        |
+| `add_kind`            | Adds a Kind, offered for one type                                                                                      |
+| `set_kind_for_type`   | Turns a Kind on or off for a type. Won't turn off the last one, because a Kind with no types listed is offered for all |
+| `add_tag`, `add_entity_type`, `add_entity_subtype`, `add_name_type` | Add a term                                                               |
+
+Why functions:
+
+- **All or nothing.** A fact with two tags is three rows. Either all three are saved or none are, and the history treats them as one action.
+- **Safe to repeat.** When the signal drops, the app can't always tell whether a save got through, so it sends it again. A function that sees an ID it already has does nothing.
+- **Two devices can add the same thing.** If your phone already added a tag with that name, the function returns that tag's ID and the app switches to it.
+
+They run with the caller's own access, so only admins can save with them. `tests/db/saving.test.ts` checks all of this.
+
+**One type per chapter:** a "Subject type change" logged in the chapter where the subject first appears replaces its first type, because a subject has one type per chapter.
 
 ## 3. How positions work
 

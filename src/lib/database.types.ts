@@ -58,6 +58,49 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			author_settings: {
+				Row: {
+					created_at: string;
+					current_chapter_id: string | null;
+					updated_at: string;
+					user_id: string;
+				};
+				Insert: {
+					created_at?: string;
+					current_chapter_id?: string | null;
+					updated_at?: string;
+					user_id: string;
+				};
+				Update: {
+					created_at?: string;
+					current_chapter_id?: string | null;
+					updated_at?: string;
+					user_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'author_settings_current_chapter_id_fkey';
+						columns: ['current_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapter_positions';
+						referencedColumns: ['chapter_id'];
+					},
+					{
+						foreignKeyName: 'author_settings_current_chapter_id_fkey';
+						columns: ['current_chapter_id'];
+						isOneToOne: false;
+						referencedRelation: 'chapters';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'author_settings_user_id_fkey';
+						columns: ['user_id'];
+						isOneToOne: true;
+						referencedRelation: 'admins';
+						referencedColumns: ['user_id'];
+					}
+				];
+			};
 			books: {
 				Row: {
 					created_at: string;
@@ -910,6 +953,36 @@ export type Database = {
 			};
 		};
 		Functions: {
+			add_chapter: {
+				Args: { p_book_id: string; p_id: string; p_label: string };
+				Returns: string;
+			};
+			add_entity_subtype: {
+				Args: { p_entity_type_id: string; p_id: string; p_name: string };
+				Returns: string;
+			};
+			add_entity_type: {
+				Args: { p_id: string; p_name: string };
+				Returns: string;
+			};
+			add_kind: {
+				Args: {
+					p_entity_type_id: string;
+					p_id: string;
+					p_name: string;
+					p_needs_related_entity: boolean;
+					p_value_type: string;
+				};
+				Returns: string;
+			};
+			add_name_type: {
+				Args: { p_id: string; p_name: string };
+				Returns: string;
+			};
+			add_tag: {
+				Args: { p_id: string; p_name: string };
+				Returns: string;
+			};
 			reader_entities: {
 				Args: { at_chapter: string; side_books_read?: string[] };
 				Returns: {
@@ -962,6 +1035,51 @@ export type Database = {
 					matched_name: string;
 					name: string;
 				}[];
+			};
+			remove_chapter: {
+				Args: { p_id: string };
+				Returns: string;
+			};
+			save_entity: {
+				Args: {
+					p_chapter_id: string;
+					p_entity_subtype_id?: string;
+					p_entity_type_id: string;
+					p_id: string;
+					p_internal_name?: string;
+					p_name: string;
+					p_notes?: string;
+				};
+				Returns: string;
+			};
+			save_fact: {
+				Args: {
+					p_body?: string;
+					p_chapter_id: string;
+					p_entity_id: string;
+					p_id: string;
+					p_kind_id: string;
+					p_new_name?: string;
+					p_new_name_type_id?: string;
+					p_new_subtype_id?: string;
+					p_new_type_id?: string;
+					p_parent_fact_id?: string;
+					p_quantity?: number;
+					p_related_entity_id?: string;
+					p_relationship_type_id?: string;
+					p_tag_ids?: string[];
+					p_value_number?: number;
+					p_value_text?: string;
+				};
+				Returns: string;
+			};
+			set_current_chapter: {
+				Args: { p_id: string };
+				Returns: string;
+			};
+			set_kind_for_type: {
+				Args: { p_entity_type_id: string; p_id: string; p_on: boolean };
+				Returns: string;
 			};
 		};
 		Enums: {
