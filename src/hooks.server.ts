@@ -42,7 +42,7 @@ const supabase: Handle = async ({ event, resolve }) => {
 
 const authGuard: Handle = async ({ event, resolve }) => {
 	if (!event.locals.user && !isPublicPath(event.url.pathname)) redirect(303, '/login');
-	if (event.locals.user && event.url.pathname === '/login') redirect(303, '/');
+	if (event.locals.user && event.url.pathname === '/login') redirect(303, '/entry');
 
 	return resolve(event);
 };

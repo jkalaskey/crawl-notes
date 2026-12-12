@@ -21,6 +21,6 @@ export const actions: Actions = {
 			return fail(400, { email, message: 'That email and password don’t match.' });
 		}
 
-		redirect(303, '/');
+		redirect(303, '/entry');
 	}
 };

@@ -204,7 +204,10 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - No helper text on the form: labels, errors, duplicate warnings, the template preview, and the Subject and About lists' "3 more" line only.
 - A "This chapter" list of logged facts with possible-duplicate flags.
 - Phone-first: the save button within thumb reach, typeahead opens as a full-screen sheet on phones, 44px targets.
-- Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required.
+- Save failures queue locally and retry, with a visible unsynced indicator. Full offline mode is not required. A save the database refuses (rather than one that didn't get through) is listed at the top with the reason, and stays on the device until it's retried or discarded.
+- Half-filled forms are kept on the device, so a reload doesn't lose them.
+- Coming back to the page picks up what was logged on the other device.
+- While no book has any chapters, the screens ask for the first one.
 - A New subject screen for adding entities without logging a fact: name (with a warning when the name is already used or close to one), type, an optional sub-type (shown only for a type that has them), and a private label and notes. A new subject is revealed in the chapter at the top of the screen. A "This chapter" list shows the subjects that first appear in that chapter, newest first, each with a way to log a fact about it.
 - Optional later: a quick-entry shorthand bar (`@Carl stat Strength 10`).
 

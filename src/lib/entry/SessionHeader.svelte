@@ -31,7 +31,12 @@
 
 		<nav aria-label="Authoring screens">
 			{#each screens as screen (screen.href)}
-				<a href={screen.href} aria-current={page.url.pathname === screen.href ? 'page' : undefined}>
+				<!-- "eager" loads both screens' code up front, so switching works without signal. -->
+				<a
+					href={screen.href}
+					data-sveltekit-preload-code="eager"
+					aria-current={page.url.pathname === screen.href ? 'page' : undefined}
+				>
 					{screen.label}
 				</a>
 			{/each}
@@ -41,7 +46,10 @@
 			<span class="sync" class:pending={store.unsyncedCount > 0} role="status">
 				{#if store.unsyncedCount > 0}
 					<span class="dot" aria-hidden="true"></span>
-					{store.unsyncedCount} not synced{store.offline ? ' · retrying' : ''}
+					{store.unsyncedCount} not synced{store.queue.waiting === 'offline' ? ' · retrying' : ''}
+					{#if store.queue.waiting === 'signed-out'}
+						· <a href="/login" data-sveltekit-reload>Sign in</a>
+					{/if}
 				{:else}
 					All saved
 				{/if}
@@ -134,6 +142,13 @@
 
 	.sync.pending {
 		color: #fcd58b;
+	}
+
+	.sync a {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--touch);
+		color: inherit;
 	}
 
 	.dot {

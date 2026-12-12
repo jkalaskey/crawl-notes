@@ -91,6 +91,7 @@
 					<input
 						type="checkbox"
 						checked={store.kindFits(kind, subjectTypeId)}
+						disabled={store.isOnlyType(kind, subjectTypeId)}
 						onchange={(e) => store.setKindForType(kind.id, subjectTypeId, e.currentTarget.checked)}
 					/>
 					{kind.name}

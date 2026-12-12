@@ -1,6 +1,5 @@
 <!--
-	Fact entry (Phase 3a prototype): placeholder data, nothing is saved to
-	the database. See src/lib/entry/ for the pieces.
+	Fact entry. See src/lib/entry/ for the pieces.
 -->
 <script lang="ts">
 	import ChapterList from '#lib/entry/ChapterList.svelte';
@@ -37,23 +36,6 @@
 
 	<div class="list-column">
 		<ChapterList {store} leadId={draft.leadId} onrelate={relate} />
-
-		<!-- Prototype only. Goes away in Phase 3b. -->
-		<details class="prototype">
-			<summary>Prototype controls</summary>
-			<label class="check">
-				<input
-					type="checkbox"
-					checked={store.offline}
-					onchange={(e) => store.setOffline(e.currentTarget.checked)}
-				/>
-				Pretend the connection is down
-			</label>
-			<p class="hint">
-				New saves stay “Not synced” until you turn this off, then they retry. Placeholder data
-				resets when the page reloads; the book and chapter don't.
-			</p>
-		</details>
 	</div>
 </main>
 
@@ -81,37 +63,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
-	}
-
-	.prototype {
-		padding: 12px 16px;
-		border: 1px dashed var(--line-strong);
-		border-radius: var(--radius);
-		font-size: var(--text-sm);
-	}
-
-	summary {
-		min-height: 32px;
-		cursor: pointer;
-		color: var(--ink-soft);
-	}
-
-	.prototype p {
-		margin: 8px 0 0;
-	}
-
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: var(--touch);
-		cursor: pointer;
-	}
-
-	.check input {
-		width: 20px;
-		height: 20px;
-		accent-color: var(--accent);
 	}
 
 	@media (max-width: 640px) {

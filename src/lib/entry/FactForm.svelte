@@ -186,12 +186,6 @@
 			tagIds: [...draft.tagIds],
 			parentFactId: leadId
 		});
-		// When a Subject type change is saved, the entity takes its new type.
-		if (kind!.changesEntityType && subject) {
-			subject.typeId = draft.newTypeId;
-			subject.subtypeId = draft.newSubtypeId || null;
-		}
-
 		savedMessage = `Saved: ${draft.body.trim() || preview}`;
 		attempted = false;
 		store.clearFactDraft();

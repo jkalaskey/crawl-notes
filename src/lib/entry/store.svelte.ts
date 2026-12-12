@@ -1,29 +1,49 @@
-// TEMPORARY (Phase 3a): the prototype's state, kept in memory.
-// In Phase 3b these methods talk to Supabase instead, and the save queue
-// becomes real. The form and its components shouldn't need to change.
+// The authoring screens' shared memory: everything loaded from Supabase, plus
+// what's being typed.
+//
+// Saving works the same way everywhere. A method like saveFact() calls run(),
+// which does two things:
+//   1. hands the save to the queue, which keeps it on this device until the
+//      database has it (queue.svelte.ts)
+//   2. applies it here right away, so the screen never waits for the network
 //
 // `$state` (a Svelte feature) makes a value reactive: when it changes, every
 // part of the page that shows it updates.
 
 import { getContext, setContext } from 'svelte';
-import * as mock from './mock';
-import { normalizeName } from './similar';
+import { swapId, type DeviceStorage, type Job, type SaveArgs, type SaveName } from './queue.svelte';
+import type { SaveQueue } from './queue.svelte';
+import { normalizeName, similarity } from './similar';
 import { factText } from './template';
-import type { Entity, Fact, Kind, Tag, ValueType } from './types';
+import type {
+	Book,
+	Chapter,
+	Entity,
+	EntitySubtype,
+	EntityType,
+	Fact,
+	Kind,
+	NameType,
+	NewFact,
+	RelationshipType,
+	Snapshot,
+	SyncState,
+	Tag,
+	ValueType
+} from './types';
 
-// Where the current book and chapter are remembered. In Phase 3b this moves
-// to Justin's account, so phone and desktop agree.
-const POSITION_KEY = 'crawl-notes:position';
+// How alike two facts' texts must be to flag them (0 = nothing shared, 1 = the same).
+const SIMILAR_FACT = 0.5;
 
-let nextId = 1;
-const newId = (prefix: string) => `${prefix}-new-${nextId++}`;
+// How old the loaded data can get before coming back to the page reloads it.
+const STALE_MS = 60_000;
 
-export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence' | 'sync'>;
+// IDs are made here, before saving, so a retried save can't add a row twice.
+const newId = () => crypto.randomUUID();
 
 // A half-filled form. Both live in the store, not in their pages, because a
 // page forgets its own values when you leave it and the store doesn't.
-// They reset when the page reloads, like the rest of the placeholder data.
-// Phase 3b: also keep them on the device, so a reload doesn't lose them.
+// They're also kept on the device, so a reload doesn't lose them.
 const emptyFactDraft = () => ({
 	leadId: null as string | null, // the lead fact, when adding one grouped under it
 	subjectId: null as string | null,
@@ -48,24 +68,41 @@ const emptySubjectDraft = () => ({
 	notes: ''
 });
 
+type Options = {
+	queue: SaveQueue;
+	load: () => Promise<Snapshot>;
+	storage: DeviceStorage; // where drafts are kept: the browser's localStorage
+	owner: string; // the signed-in account's id
+};
+
 export class EntryStore {
-	books = mock.books;
-	chapters = $state([...mock.chapters]);
-	entityTypes = $state([...mock.entityTypes]);
-	entitySubtypes = $state([...mock.entitySubtypes]);
-	nameTypes = $state([...mock.nameTypes]);
-	relationshipTypes = mock.relationshipTypes;
-	entities = $state<Entity[]>([...mock.entities]);
-	kinds = $state<Kind[]>([...mock.kinds]);
-	tags = $state<Tag[]>([...mock.tags]);
-	facts = $state<Fact[]>([...mock.facts]);
+	books = $state<Book[]>([]);
+	chapters = $state<Chapter[]>([]);
+	entityTypes = $state<EntityType[]>([]);
+	entitySubtypes = $state<EntitySubtype[]>([]);
+	nameTypes = $state<NameType[]>([]);
+	relationshipTypes = $state<RelationshipType[]>([]);
+	entities = $state<Entity[]>([]);
+	kinds = $state<Kind[]>([]);
+	tags = $state<Tag[]>([]);
+	facts = $state<Fact[]>([]);
 
-	// Every subject's id, least recently used first. Being created or being in
-	// a saved fact (as its subject or its About) moves a subject to the end.
-	// Phase 3b: work this out from when facts and subjects were created.
-	private useOrder = $state<string[]>([]);
+	// The chapter everything is logged in. Empty only while no book has any.
+	chapterId = $state('');
 
-	chapterId = $state(mock.chapters.find((c) => c.id === 'b1-c4')!.id);
+	// How recently each subject was used: a higher number is more recent.
+	// Being created or being in a saved fact (as its subject or its About)
+	// makes a subject the most recent.
+	private lastUsed = $state<Record<string, number>>({});
+	private uses = 0;
+
+	// Subjects added since the page loaded, marked "New".
+	private newEntityIds = new Set<string>();
+
+	queue: SaveQueue;
+	private load: () => Promise<Snapshot>;
+	private storage: DeviceStorage;
+	private draftKey: string;
 
 	// What's typed in the Log facts and New subject forms so far.
 	factDraft = $state(emptyFactDraft());
@@ -98,32 +135,378 @@ export class EntryStore {
 		return this.factDraft.kindId !== null;
 	}
 
-	// Prototype only: pretend the connection is down, to see the unsynced state.
-	offline = $state(false);
-
-	constructor() {
-		const saved = globalThis.localStorage?.getItem(POSITION_KEY);
-		if (saved && this.chapters.some((c) => c.id === saved)) this.chapterId = saved;
-		for (const entity of this.entities) this.markUsed(entity.id);
-		for (const fact of this.facts) this.markFactUsed(fact);
+	constructor({ queue, load, storage, owner }: Options) {
+		this.queue = queue;
+		this.load = load;
+		this.storage = storage;
+		this.draftKey = `crawl-notes:drafts:${owner}`;
+		this.queue.onmismatch = (oldId, id) => this.settleMismatch(oldId, id);
+		this.restoreDrafts();
 	}
+
+	// --- Drafts on the device ---
+
+	// The layout calls this whenever a draft changes.
+	saveDrafts() {
+		const drafts = JSON.stringify({
+			fact: this.factDraft,
+			subject: this.subjectDraft,
+			chapterId: this.chapterId
+		});
+		try {
+			this.storage.setItem(this.draftKey, drafts);
+		} catch {
+			// Storage full or blocked. The drafts still last until a reload.
+		}
+	}
+
+	private restoreDrafts() {
+		try {
+			const saved = JSON.parse(this.storage.getItem(this.draftKey) ?? '{}');
+			Object.assign(this.factDraft, saved.fact);
+			Object.assign(this.subjectDraft, saved.subject);
+			this.chapterId = saved.chapterId ?? '';
+		} catch {
+			// Unreadable drafts: start with empty forms.
+		}
+	}
+
+	// True while either form is being filled in, so its chapter shouldn't move
+	// by itself.
+	private get busy() {
+		return this.factInProgress || this.subjectDraft.name.trim() !== '';
+	}
+
+	// --- Loading ---
+
+	loaded = $state(false); // true from the first successful load on
+	loadError = $state(''); // why the last load failed, if it did
+	private refreshing: Promise<void> | null = null;
+	private refreshAgain = false;
+	private refreshedAt = 0;
+	// While loading: the saves the loaded data might not include yet.
+	private replay: Job[] = [];
+
+	/**
+	 * Loads everything from the database, then applies unsent saves on top. If
+	 * loading fails, what's on screen stays as it was and loadError says why.
+	 */
+	refresh(): Promise<void> {
+		if (this.refreshing) this.refreshAgain = true;
+		this.refreshing ??= this.refreshNow().finally(() => (this.refreshing = null));
+		return this.refreshing;
+	}
+
+	private async refreshNow() {
+		this.loadError = '';
+		try {
+			do {
+				this.refreshAgain = false;
+				// Saves waiting now, plus any made while loading (run() adds those).
+				this.replay = [...this.queue.jobs];
+				const snapshot = await this.load();
+				this.fill(snapshot);
+			} while (this.refreshAgain);
+			this.loaded = true;
+			this.refreshedAt = Date.now();
+		} catch (error) {
+			this.loadError = error instanceof Error ? error.message : String(error);
+		}
+	}
+
+	/**
+	 * Back online, or back to this page: send what's waiting, and pick up what
+	 * was logged on the other device.
+	 */
+	comeBack() {
+		void this.queue.flush();
+		if (Date.now() - this.refreshedAt > STALE_MS) void this.refresh();
+	}
+
+	private fill(data: Snapshot) {
+		const chapterBefore = this.chapterId;
+
+		this.books = data.books;
+		this.chapters = data.chapters;
+		this.entityTypes = data.entityTypes;
+		this.entitySubtypes = data.entitySubtypes;
+		this.nameTypes = data.nameTypes;
+		this.relationshipTypes = data.relationshipTypes;
+		this.kinds = data.kinds;
+		this.tags = data.tags;
+		this.entities = data.entities.map((e) => ({ ...e, isNew: this.newEntityIds.has(e.id) }));
+		this.facts = data.facts;
+		this.lastUsed = {};
+		for (const id of data.useOrder) this.markUsed(id);
+		this.chapterId = data.currentChapterId ?? '';
+
+		for (const job of this.replay) this.apply(job);
+
+		// Use the chapter saved with the account, except under a half-filled
+		// form: that stays in the chapter it was started in.
+		const exists = (id: string) => this.chapters.some((c) => c.id === id);
+		if (this.busy && exists(chapterBefore)) this.chapterId = chapterBefore;
+		if (!exists(this.chapterId)) this.chapterId = this.orderedChapters[0]?.id ?? '';
+
+		this.tidyDraft();
+	}
+
+	// Clears anything in the fact draft that no longer exists.
+	private tidyDraft() {
+		const draft = this.factDraft;
+		if (!this.facts.some((f) => f.id === draft.leadId)) draft.leadId = null;
+		if (!this.entity(draft.subjectId)) draft.subjectId = null;
+		if (!this.entity(draft.aboutId)) draft.aboutId = null;
+		if (!this.kind(draft.kindId)) draft.kindId = null;
+		draft.tagIds = draft.tagIds.filter((id) => this.tags.some((t) => t.id === id));
+	}
+
+	// --- Saving ---
+
+	private run<F extends SaveName>(fn: F, args: SaveArgs<F>) {
+		const job = this.queue.add(fn, args);
+		this.replay.push(job);
+		this.apply(job);
+	}
+
+	// Makes a save show on screen. Also used to put unsent saves back after a
+	// reload, so each case does nothing when its row is already there.
+	private apply(job: Job) {
+		const has = (list: { id: string }[], id: string) => list.some((item) => item.id === id);
+
+		switch (job.fn) {
+			case 'set_current_chapter':
+				this.chapterId = job.args.p_id;
+				break;
+
+			case 'add_chapter': {
+				const { p_id: id, p_book_id: bookId, p_label: label } = job.args;
+				if (has(this.chapters, id)) break;
+				const last = this.chaptersOf(bookId).at(-1);
+				this.chapters.push({ id, bookId, sortOrder: (last?.sortOrder ?? 0) + 1, label });
+				break;
+			}
+
+			case 'remove_chapter':
+				this.chapters = this.chapters.filter((c) => c.id !== job.args.p_id);
+				break;
+
+			case 'add_entity_type': {
+				const { p_id: id, p_name: name } = job.args;
+				if (!has(this.entityTypes, id)) {
+					this.entityTypes.push({ id, name, comesInMultiples: false });
+				}
+				break;
+			}
+
+			case 'add_entity_subtype': {
+				const { p_id: id, p_entity_type_id: typeId, p_name: name } = job.args;
+				if (!has(this.entitySubtypes, id)) this.entitySubtypes.push({ id, typeId, name });
+				break;
+			}
+
+			case 'add_name_type': {
+				const { p_id: id, p_name: name } = job.args;
+				if (!has(this.nameTypes, id)) this.nameTypes.push({ id, name, isMainName: false });
+				break;
+			}
+
+			case 'add_tag': {
+				const { p_id: id, p_name: name } = job.args;
+				if (!has(this.tags, id)) this.tags.push({ id, name, uses: 0 });
+				break;
+			}
+
+			case 'add_kind': {
+				const args = job.args;
+				if (has(this.kinds, args.p_id)) break;
+				this.kinds.push({
+					id: args.p_id,
+					name: args.p_name,
+					description: '',
+					valueType: args.p_value_type as ValueType,
+					valueRequired: false,
+					needsRelatedEntity: args.p_needs_related_entity,
+					needsRelationshipType: false,
+					changesEntityType: false,
+					addsName: false,
+					hasQuantity: false,
+					textTemplate: null,
+					subjectTypeIds: [args.p_entity_type_id],
+					aboutTypeIds: []
+				});
+				break;
+			}
+
+			case 'set_kind_for_type': {
+				const { p_id, p_entity_type_id: typeId, p_on } = job.args;
+				const kind = this.kind(p_id);
+				if (!kind) break;
+				const allTypes = this.entityTypes.map((t) => t.id);
+				const current = kind.subjectTypeIds.length ? kind.subjectTypeIds : allTypes;
+				const next = p_on
+					? [...new Set([...current, typeId])]
+					: current.filter((id) => id !== typeId);
+				// Back to every type: kept as "no types listed".
+				kind.subjectTypeIds = next.length === allTypes.length ? [] : next;
+				break;
+			}
+
+			case 'save_entity': {
+				const args = job.args;
+				if (has(this.entities, args.p_id)) break;
+				this.newEntityIds.add(args.p_id);
+				this.entities.push({
+					id: args.p_id,
+					name: args.p_name,
+					typeId: args.p_entity_type_id,
+					subtypeId: args.p_entity_subtype_id ?? null,
+					typeChapterId: args.p_chapter_id,
+					isNew: true,
+					firstChapterId: args.p_chapter_id,
+					internalName: args.p_internal_name,
+					notes: args.p_notes
+				});
+				this.markUsed(args.p_id);
+				break;
+			}
+
+			case 'save_fact': {
+				const args = job.args;
+				if (has(this.facts, args.p_id)) break;
+				const inChapter = this.facts.filter((f) => f.chapterId === args.p_chapter_id);
+				const fact: Fact = {
+					id: args.p_id,
+					chapterId: args.p_chapter_id,
+					sequence: Math.max(0, ...inChapter.map((f) => f.sequence)) + 1,
+					entityId: args.p_entity_id,
+					kindId: args.p_kind_id,
+					relatedEntityId: args.p_related_entity_id ?? null,
+					relationshipTypeId: args.p_relationship_type_id ?? null,
+					body: args.p_body ?? null,
+					valueNumber: args.p_value_number ?? null,
+					valueText: args.p_value_text ?? null,
+					quantity: args.p_quantity ?? null,
+					tagIds: args.p_tag_ids ?? [],
+					parentFactId: args.p_parent_fact_id ?? null
+				};
+				this.facts.push(fact);
+				// The subject goes last, so it ends up ahead of the About.
+				if (fact.relatedEntityId) this.markUsed(fact.relatedEntityId);
+				this.markUsed(fact.entityId);
+				for (const tag of this.tags) if (fact.tagIds.includes(tag.id)) tag.uses++;
+
+				// A Subject type change gives the subject its new type, unless a
+				// later chapter has already changed it again.
+				const subject = this.entity(fact.entityId);
+				if (
+					args.p_new_type_id &&
+					subject &&
+					this.position(fact.chapterId) >= this.position(subject.typeChapterId)
+				) {
+					subject.typeId = args.p_new_type_id;
+					subject.subtypeId = args.p_new_subtype_id ?? null;
+					subject.typeChapterId = fact.chapterId;
+				}
+				break;
+			}
+		}
+	}
+
+	// The database kept something other than what was sent: the other device had
+	// already added it (then `id` is that one), or it couldn't be undone (then
+	// `id` is empty). Switch to what's really there, then reload to match.
+	private settleMismatch(oldId: string, id: string | null) {
+		if (id) {
+			Object.assign(this.factDraft, swapId(this.factDraft, oldId, id));
+			Object.assign(this.subjectDraft, swapId(this.subjectDraft, oldId, id));
+			if (this.chapterId === oldId) this.chapterId = id;
+			// Rename it here too, so the forms keep working until the reload is in.
+			for (const list of [
+				this.chapters,
+				this.entityTypes,
+				this.entitySubtypes,
+				this.nameTypes,
+				this.kinds,
+				this.tags
+			]) {
+				const item = list.find((i) => i.id === oldId);
+				if (item && !list.some((i) => i.id === id)) item.id = id;
+			}
+		}
+		void this.refresh();
+	}
+
+	/** Drops a save the database refused. Asked for by Justin, never automatic. */
+	discard(job: Job) {
+		this.queue.remove(job.key);
+		void this.refresh();
+	}
+
+	// Saves the database refused, with the reason in `problem`.
+	get refusedJobs() {
+		return this.queue.jobs.filter((job) => job.problem);
+	}
+
+	// How many saves haven't reached the database. The current chapter is only
+	// a bookmark, so it isn't counted.
+	get unsyncedCount() {
+		return this.queue.jobs.filter((job) => job.fn !== 'set_current_chapter').length;
+	}
+
+	// Where a fact is on its way to the database.
+	syncState(id: string): SyncState {
+		const job = this.queue.jobs.find((j) => j.args.p_id === id);
+		if (!job) return 'saved';
+		if (job.problem) return 'refused';
+		return this.queue.waiting ? 'unsynced' : 'saving';
+	}
+
+	// What a save is, in words, for the "couldn't be saved" notice.
+	describe(job: Job): string {
+		switch (job.fn) {
+			case 'save_fact': {
+				const fact = this.facts.find((f) => f.id === job.args.p_id);
+				const name = this.entity(job.args.p_entity_id)?.name ?? 'an unknown subject';
+				return `Fact about ${name}: ${(fact && this.factSentence(fact)) || job.args.p_body || ''}`;
+			}
+			case 'save_entity':
+				return `Subject: ${job.args.p_name}`;
+			case 'add_chapter':
+				return `Chapter: ${job.args.p_label}`;
+			case 'add_entity_type':
+				return `Type: ${job.args.p_name}`;
+			case 'add_entity_subtype':
+				return `Sub-type: ${job.args.p_name}`;
+			case 'add_name_type':
+				return `Name type: ${job.args.p_name}`;
+			case 'add_tag':
+				return `Tag: ${job.args.p_name}`;
+			case 'add_kind':
+				return `Kind: ${job.args.p_name}`;
+			case 'set_kind_for_type':
+				return `Kind list for ${this.typeName(job.args.p_entity_type_id)}`;
+			case 'remove_chapter':
+				return 'Removing a chapter';
+			case 'set_current_chapter':
+				return 'Current chapter';
+		}
+	}
+
+	// --- Subjects by recent use ---
 
 	private markUsed(id: string) {
-		this.useOrder = [...this.useOrder.filter((other) => other !== id), id];
-	}
-
-	// The subject goes last, so it ends up ahead of the About.
-	private markFactUsed(fact: Fact) {
-		if (fact.relatedEntityId) this.markUsed(fact.relatedEntityId);
-		this.markUsed(fact.entityId);
+		this.lastUsed[id] = ++this.uses;
 	}
 
 	// All subjects, most recently used first. The pickers list them this way.
 	get recentEntities() {
 		return [...this.entities].sort(
-			(a, b) => this.useOrder.indexOf(b.id) - this.useOrder.indexOf(a.id)
+			(a, b) => (this.lastUsed[b.id] ?? 0) - (this.lastUsed[a.id] ?? 0)
 		);
 	}
+
+	// --- Books and chapters ---
 
 	get chapter() {
 		return this.chapters.find((c) => c.id === this.chapterId)!;
@@ -141,9 +524,16 @@ export class EntryStore {
 		);
 	}
 
+	// A chapter's place in the whole story, or -1 if it's unknown.
+	private position(chapterId: string | undefined) {
+		const chapter = this.chapters.find((c) => c.id === chapterId);
+		if (!chapter) return -1;
+		return this.books.findIndex((b) => b.id === chapter.bookId) * 1000 + chapter.sortOrder;
+	}
+
+	// Moves to a chapter. Saved with the account, so every device follows.
 	setChapter(id: string) {
-		this.chapterId = id;
-		globalThis.localStorage?.setItem(POSITION_KEY, id);
+		this.run('set_current_chapter', { p_id: id });
 	}
 
 	// "Chapter 5" for a numbered chapter, the label itself otherwise ("Prologue").
@@ -188,8 +578,7 @@ export class EntryStore {
 	chapterIsEmpty(id: string) {
 		return (
 			!this.facts.some((f) => f.chapterId === id) &&
-			!this.entities.some((e) => e.firstChapterId === id) &&
-			!mock.earlierValues.some(([, , , , chapterId]) => chapterId === id)
+			!this.entities.some((e) => e.firstChapterId === id)
 		);
 	}
 
@@ -203,8 +592,8 @@ export class EntryStore {
 
 	// Removes an empty last chapter, to undo adding one by mistake. If it's the
 	// current chapter, the chapter before it (in reading order) becomes current.
-	// Phase 3b: the database refuses to delete a chapter anything points at,
-	// and a chapter still waiting in the save queue just leaves the queue.
+	// The database checks too: if the other device has used the chapter by now,
+	// it stays, and shows up again here.
 	removeChapter(id: string) {
 		const chapter = this.chapters.find((c) => c.id === id);
 		if (!chapter || this.removableChapter(chapter.bookId)?.id !== id) return;
@@ -213,24 +602,18 @@ export class EntryStore {
 			const i = ordered.findIndex((c) => c.id === id);
 			this.setChapter((ordered[i - 1] ?? ordered[i + 1]).id);
 		}
-		this.chapters.splice(this.chapters.indexOf(chapter), 1);
+		this.run('remove_chapter', { p_id: id });
 	}
 
 	// Adds a chapter at the end of a book, for logging while reading.
 	// Inserting one earlier in a book comes with the cleanup tools (Phase 4).
-	// Phase 3b: the new chapter goes through the save queue ahead of the facts
-	// logged in it, with its id made here, so it works without signal too.
 	addChapter(bookId: string, label: string) {
-		const last = this.chaptersOf(bookId).at(-1);
-		const chapter = {
-			id: newId('c'),
-			bookId,
-			sortOrder: (last?.sortOrder ?? 0) + 1,
-			label: label.trim()
-		};
-		this.chapters.push(chapter);
-		return chapter;
+		const id = newId();
+		this.run('add_chapter', { p_id: id, p_book_id: bookId, p_label: label.trim() });
+		return this.chapters.find((c) => c.id === id)!;
 	}
+
+	// --- Types, sub-types, and name types ---
 
 	entity(id: string | null) {
 		return this.entities.find((e) => e.id === id) ?? null;
@@ -247,24 +630,24 @@ export class EntryStore {
 
 	// Adds an entity type (the New subject screen's "+ New type").
 	addType(name: string) {
-		const type = { id: newId('t'), name: name.trim(), comesInMultiples: false };
-		this.entityTypes.push(type);
-		return type;
+		const id = newId();
+		this.run('add_entity_type', { p_id: id, p_name: name.trim() });
+		return this.entityTypes.find((t) => t.id === id)!;
 	}
 
-	// Adds a name type (the fact form's "+ New name type"). Off the main-name
-	// switch, so a new type shows under "also known as" for readers.
+	// Adds a name type (the fact form's "+ New name type"). Not a main name,
+	// so names of a new type show under "also known as" for readers.
 	addNameType(name: string) {
-		const type = { id: newId('n'), name: name.trim(), isMainName: false };
-		this.nameTypes.push(type);
-		return type;
+		const id = newId();
+		this.run('add_name_type', { p_id: id, p_name: name.trim() });
+		return this.nameTypes.find((t) => t.id === id)!;
 	}
 
 	// Adds a sub-type to a type (the New subject screen's "+ New sub-type").
 	addSubtype(typeId: string, name: string) {
-		const subtype = { id: newId('s'), typeId, name: name.trim() };
-		this.entitySubtypes.push(subtype);
-		return subtype;
+		const id = newId();
+		this.run('add_entity_subtype', { p_id: id, p_entity_type_id: typeId, p_name: name.trim() });
+		return this.entitySubtypes.find((s) => s.id === id)!;
 	}
 
 	// How an entity's type reads in lists: "Character · [Subtype A]", or just
@@ -291,42 +674,45 @@ export class EntryStore {
 		return this.entityTypes.find((t) => t.id === counted.typeId)?.comesInMultiples ?? false;
 	}
 
-	// The last earlier value for the same subject, Kind and About entity.
-	previousValue(entityId: string, kindId: string, aboutId: string | null) {
-		const position = (chapterId: string) =>
-			this.orderedChapters.findIndex((c) => c.id === chapterId);
-		const here = position(this.chapterId);
-		const earlier = [
-			...mock.earlierValues.map(([e, k, a, value, chapterId]) => ({
-				e,
-				k,
-				a,
-				value,
-				chapterId,
-				seq: 0
-			})),
-			...this.facts
-				.filter((f) => f.valueNumber !== null)
-				.map((f) => ({
-					e: f.entityId,
-					k: f.kindId,
-					a: f.relatedEntityId,
-					value: f.valueNumber!,
-					chapterId: f.chapterId,
-					seq: f.sequence
-				}))
-		]
-			.filter((v) => v.e === entityId && v.k === kindId && v.a === aboutId)
-			.filter((v) => position(v.chapterId) < here)
-			.sort((a, b) => position(a.chapterId) - position(b.chapterId) || a.seq - b.seq);
-		return earlier.at(-1) ?? null;
+	// The last value logged before a point in the story, for the same subject,
+	// Kind and About entity. The point is the end of the current chapter (where
+	// a new fact would go), or a saved fact's own place. This matches how the
+	// database picks "raises to" or "lowers to" (the fact_texts view).
+	previousValue(
+		entityId: string,
+		kindId: string,
+		aboutId: string | null,
+		before: { chapterId: string; sequence: number } = {
+			chapterId: this.chapterId,
+			sequence: Infinity
+		}
+	) {
+		const here = this.position(before.chapterId);
+		const isEarlier = (f: Fact) => {
+			const there = this.position(f.chapterId);
+			return there < here || (there === here && f.sequence < before.sequence);
+		};
+		const last = this.facts
+			.filter(
+				(f) =>
+					f.valueNumber !== null &&
+					f.entityId === entityId &&
+					f.kindId === kindId &&
+					f.relatedEntityId === aboutId &&
+					isEarlier(f)
+			)
+			.sort(
+				(a, b) => this.position(a.chapterId) - this.position(b.chapterId) || a.sequence - b.sequence
+			)
+			.at(-1);
+		return last ? { value: last.valueNumber!, chapterId: last.chapterId } : null;
 	}
 
 	// A saved fact's sentence: the typed text, or its Kind's template filled in.
 	factSentence(fact: Fact) {
 		const previous =
 			fact.valueNumber !== null
-				? this.previousValue(fact.entityId, fact.kindId, fact.relatedEntityId)
+				? this.previousValue(fact.entityId, fact.kindId, fact.relatedEntityId, fact)
 				: null;
 		return (
 			factText({
@@ -343,6 +729,32 @@ export class EntryStore {
 		);
 	}
 
+	// An earlier fact this one may repeat, or null. Same subject, and either
+	// their typed texts are close, or neither has any and every detail matches
+	// within one chapter.
+	similarFact(fact: Fact): Fact | null {
+		const isEarlier = (f: Fact) => {
+			const difference = this.position(f.chapterId) - this.position(fact.chapterId);
+			return difference < 0 || (difference === 0 && f.sequence < fact.sequence);
+		};
+		return (
+			this.facts.find((f) => {
+				if (f.entityId !== fact.entityId || !isEarlier(f)) return false;
+				if (f.body && fact.body) return similarity(f.body, fact.body) >= SIMILAR_FACT;
+				return (
+					!f.body &&
+					!fact.body &&
+					f.chapterId === fact.chapterId &&
+					f.kindId === fact.kindId &&
+					f.relatedEntityId === fact.relatedEntityId &&
+					f.relationshipTypeId === fact.relationshipTypeId &&
+					f.valueNumber === fact.valueNumber &&
+					f.valueText === fact.valueText
+				);
+			}) ?? null
+		);
+	}
+
 	// A new entity is revealed in the current chapter, from either screen.
 	addEntity(
 		name: string,
@@ -350,19 +762,18 @@ export class EntryStore {
 		subtypeId: string | null = null,
 		details: { internalName?: string; notes?: string } = {}
 	): Entity {
-		const entity: Entity = {
-			id: newId('e'),
-			name: name.trim(),
-			typeId,
-			subtypeId,
-			isNew: true,
-			firstChapterId: this.chapterId,
-			internalName: details.internalName?.trim() || undefined,
-			notes: details.notes?.trim() || undefined
-		};
-		this.entities.push(entity);
-		this.markUsed(entity.id);
-		return entity;
+		const id = newId();
+		this.run('save_entity', {
+			p_id: id,
+			p_name: name.trim(),
+			p_entity_type_id: typeId,
+			p_chapter_id: this.chapterId,
+			// "undefined" leaves an input out, so the database stores it as empty.
+			p_entity_subtype_id: subtypeId ?? undefined,
+			p_internal_name: details.internalName?.trim() || undefined,
+			p_notes: details.notes?.trim() || undefined
+		});
+		return this.entity(id)!;
 	}
 
 	// Whether a Kind is offered for subjects of a type. No types listed means every type.
@@ -370,15 +781,17 @@ export class EntryStore {
 		return kind.subjectTypeIds.length === 0 || kind.subjectTypeIds.includes(typeId);
 	}
 
+	// Whether a type is the only one a Kind is offered for. That one can't be
+	// turned off: with no types listed, the Kind would be offered everywhere.
+	isOnlyType(kind: Kind, typeId: string) {
+		return kind.subjectTypeIds.length === 1 && kind.subjectTypeIds[0] === typeId;
+	}
+
 	// Turns a Kind on or off for one subject type ("Edit list" in the Kind picker).
 	setKindForType(kindId: string, typeId: string, on: boolean) {
 		const kind = this.kind(kindId);
-		if (!kind) return;
-		const allTypes = this.entityTypes.map((t) => t.id);
-		const current = kind.subjectTypeIds.length ? kind.subjectTypeIds : allTypes;
-		const next = on ? [...new Set([...current, typeId])] : current.filter((id) => id !== typeId);
-		// Back to every type: store it as "no types listed".
-		kind.subjectTypeIds = next.length === allTypes.length ? [] : next;
+		if (!kind || (!on && this.isOnlyType(kind, typeId))) return;
+		this.run('set_kind_for_type', { p_id: kindId, p_entity_type_id: typeId, p_on: on });
 	}
 
 	addKind(
@@ -387,23 +800,15 @@ export class EntryStore {
 		needsRelatedEntity: boolean,
 		subjectTypeId: string
 	): Kind {
-		const kind: Kind = {
-			id: newId('k'),
-			name: name.trim(),
-			description: '',
-			valueType,
-			valueRequired: false,
-			needsRelatedEntity,
-			needsRelationshipType: false,
-			changesEntityType: false,
-			addsName: false,
-			hasQuantity: false,
-			textTemplate: null,
-			subjectTypeIds: [subjectTypeId],
-			aboutTypeIds: []
-		};
-		this.kinds.push(kind);
-		return kind;
+		const id = newId();
+		this.run('add_kind', {
+			p_id: id,
+			p_name: name.trim(),
+			p_value_type: valueType,
+			p_needs_related_entity: needsRelatedEntity,
+			p_entity_type_id: subjectTypeId
+		});
+		return this.kind(id)!;
 	}
 
 	findTag(name: string) {
@@ -411,54 +816,34 @@ export class EntryStore {
 	}
 
 	addTag(name: string): Tag {
-		const tag = { id: newId('g'), name: name.trim(), uses: 0 };
-		this.tags.push(tag);
-		return tag;
+		const id = newId();
+		this.run('add_tag', { p_id: id, p_name: name.trim() });
+		return this.tags.find((t) => t.id === id)!;
 	}
 
-	// A grouped fact goes in its lead's chapter, right after the lead's group.
+	// --- Facts ---
+
+	// Goes at the end of the current chapter, or of its lead's if it's grouped.
 	saveFact(input: NewFact) {
-		const lead = input.parentFactId ? this.facts.find((f) => f.id === input.parentFactId) : null;
-		const chapterId = lead?.chapterId ?? this.chapterId;
-		const inChapter = this.facts.filter((f) => f.chapterId === chapterId);
-		const fact: Fact = {
-			...input,
-			id: newId('f'),
-			chapterId,
-			sequence: Math.max(0, ...inChapter.map((f) => f.sequence)) + 1,
-			sync: 'saving'
-		};
-		this.facts.push(fact);
-		this.markFactUsed(fact);
-		for (const id of fact.tagIds) {
-			const tag = this.tags.find((t) => t.id === id);
-			if (tag) tag.uses++;
-		}
-		this.sync(fact.id);
-	}
-
-	// Pretends to send a fact to the database. Offline, it stays queued.
-	private sync(id: string) {
-		setTimeout(() => {
-			const fact = this.facts.find((f) => f.id === id);
-			if (fact) fact.sync = this.offline ? 'unsynced' : 'saved';
-		}, 700);
-	}
-
-	get unsyncedCount() {
-		return this.facts.filter((f) => f.sync !== 'saved').length;
-	}
-
-	setOffline(value: boolean) {
-		this.offline = value;
-		if (!value) {
-			for (const fact of this.facts) {
-				if (fact.sync === 'unsynced') {
-					fact.sync = 'saving';
-					this.sync(fact.id);
-				}
-			}
-		}
+		const lead = this.facts.find((f) => f.id === input.parentFactId);
+		this.run('save_fact', {
+			p_id: newId(),
+			p_entity_id: input.entityId,
+			p_kind_id: input.kindId,
+			p_chapter_id: lead?.chapterId ?? this.chapterId,
+			p_related_entity_id: input.relatedEntityId ?? undefined,
+			p_relationship_type_id: input.relationshipTypeId ?? undefined,
+			p_body: input.body ?? undefined,
+			p_value_number: input.valueNumber ?? undefined,
+			p_value_text: input.valueText ?? undefined,
+			p_quantity: input.quantity ?? undefined,
+			p_parent_fact_id: input.parentFactId ?? undefined,
+			p_tag_ids: input.tagIds,
+			p_new_type_id: input.newTypeId ?? undefined,
+			p_new_subtype_id: input.newSubtypeId ?? undefined,
+			p_new_name: input.newName ?? undefined,
+			p_new_name_type_id: input.newNameTypeId ?? undefined
+		});
 	}
 }
 

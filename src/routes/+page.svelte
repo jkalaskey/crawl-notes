@@ -1,6 +1,6 @@
 <!--
-	TEMPORARY PLACEHOLDER. A setup check, not a designed screen. It goes away
-	when the approved entry form is built.
+	TEMPORARY PLACEHOLDER. A setup check, not a designed screen. Signing in goes
+	straight to the entry form; this page is only here for signing out.
 -->
 <script lang="ts">
 	import type { PageProps } from './$types';
@@ -25,7 +25,7 @@
 		<p>Admin access: no. Add this account to the admins table (see README).</p>
 	{/if}
 
-	<p><a href="/entry">Fact entry (prototype)</a></p>
+	<p><a href="/entry">Log facts</a></p>
 
 	<form method="POST" action="/logout">
 		<button type="submit">Sign out</button>

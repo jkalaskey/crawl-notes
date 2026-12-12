@@ -1,6 +1,6 @@
 // The shapes the entry form works with. They follow the database tables
 // (see docs/database.md) but only keep the fields the form needs.
-// In Phase 3b these get filled from Supabase instead of mock data.
+// load.ts fills them from Supabase.
 
 export type Book = {
 	id: string;
@@ -32,8 +32,9 @@ export type Entity = {
 	name: string; // the display name
 	typeId: string; // the newest type
 	subtypeId?: string | null; // the newest sub-type, if any
-	isNew?: boolean; // created during this session
-	firstChapterId?: string; // where its name and first type are revealed
+	typeChapterId?: string; // where the newest type is revealed
+	isNew?: boolean; // created since the page loaded
+	firstChapterId?: string; // where its first name is revealed
 	internalName?: string; // a label only Justin sees
 	notes?: string; // notes only Justin sees
 };
@@ -65,8 +66,9 @@ export type RelationshipType = {
 
 export type Tag = { id: string; name: string; uses: number };
 
-// Where a saved fact is on its way to the database.
-export type SyncState = 'saved' | 'saving' | 'unsynced';
+// Where a fact is on its way to the database. "unsynced" waits for a signal
+// or a sign-in; "refused" means the database said no (see queue.svelte.ts).
+export type SyncState = 'saved' | 'saving' | 'unsynced' | 'refused';
 
 export type Fact = {
 	id: string;
@@ -76,16 +78,34 @@ export type Fact = {
 	kindId: string;
 	relatedEntityId: string | null;
 	relationshipTypeId: string | null;
-	newTypeId: string | null; // only for the Subject type change Kind
-	newSubtypeId: string | null; // optional, with newTypeId
-	newName: string | null; // only for the New name Kind
-	newNameTypeId: string | null; // with newName
 	body: string | null; // null when the Kind's template makes the sentence
 	valueNumber: number | null;
 	valueText: string | null;
 	quantity: number | null; // how many at once; null when the Kind doesn't use it
 	tagIds: string[];
 	parentFactId: string | null;
-	sync: SyncState;
-	similarTo?: string; // a possible duplicate, described for the flag
+};
+
+// What the form hands over to save. Two Kinds also record something else.
+export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence'> & {
+	newTypeId: string | null; // only for the Subject type change Kind
+	newSubtypeId: string | null; // optional, with newTypeId
+	newName: string | null; // only for the New name Kind
+	newNameTypeId: string | null; // with newName
+};
+
+// Everything the authoring screens work with, as it was when it was loaded.
+export type Snapshot = {
+	books: Book[]; // in reading order
+	chapters: Chapter[];
+	entityTypes: EntityType[];
+	entitySubtypes: EntitySubtype[];
+	nameTypes: NameType[];
+	relationshipTypes: RelationshipType[];
+	kinds: Kind[];
+	tags: Tag[];
+	entities: Entity[];
+	facts: Fact[];
+	useOrder: string[]; // subject ids, least recently used first
+	currentChapterId: string | null; // the one saved with Justin's account
 };

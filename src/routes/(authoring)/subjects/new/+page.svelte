@@ -1,5 +1,5 @@
 <!--
-	New subject (Phase 3a prototype): add an entity without logging a fact.
+	New subject: add an entity without logging a fact.
 	Its name, type and optional sub-type are revealed in the chapter at the
 	top of the form (shared with Log facts). Sub-types show only for a type that
 	has them. "+ New type" and "+ New sub-type" add a term inline (see

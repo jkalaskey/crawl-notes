@@ -1,17 +1,23 @@
-// Duplicate checks for names (entities, Kinds, tags).
+// Duplicate checks for names (entities, Kinds, tags) and fact texts.
 //
 // normalizeName matches the database's private.normalize_name: two names
 // that normalize the same are the same name. similarity is a rough copy of
 // Postgres's pg_trgm, which compares names by their three-letter chunks.
-// In Phase 3b the database does the near-match search; this stand-in lets
-// the prototype show the "Did you mean…?" prompts.
+// Everything is already loaded (remote.ts), so checking here rather than in
+// the database works as fast as typing, and without a signal.
 
 export function normalizeName(name: string): string {
 	return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+// Remembers each text's chunks, since the same ones are compared over and over.
+const known = new Map<string, Set<string>>();
+
 function trigrams(text: string): Set<string> {
+	const before = known.get(text);
+	if (before) return before;
 	const set = new Set<string>();
+	known.set(text, set);
 	for (const word of normalizeName(text).split(/[^\p{L}\p{N}]+/u)) {
 		if (!word) continue;
 		const padded = `  ${word} `;

@@ -29,12 +29,9 @@
 
 {#snippet card(fact: Fact, grouped: boolean)}
 	{@const subject = store.entity(fact.entityId)}
-	<article
-		class="fact"
-		class:flagged={!!fact.similarTo}
-		class:grouped
-		class:active={fact.id === leadId}
-	>
+	{@const similar = store.similarFact(fact)}
+	{@const sync = store.syncState(fact.id)}
+	<article class="fact" class:flagged={!!similar} class:grouped class:active={fact.id === leadId}>
 		<div class="meta">
 			<span class="chip">{store.kind(fact.kindId)?.name}</span>
 			<span class="subject">{subject?.name}</span>
@@ -43,8 +40,9 @@
 				<span class="chip">×{fact.quantity}</span>
 			{/if}
 			{#if subject?.isNew}<span class="chip new">New entity</span>{/if}
-			<span class="sync-state {fact.sync}">
-				{#if fact.sync === 'saving'}Saving…{:else if fact.sync === 'unsynced'}Not synced{/if}
+			<span class="sync-state {sync}">
+				{#if sync === 'saving'}Saving…{:else if sync === 'unsynced'}Not synced{:else if sync === 'refused'}Couldn’t
+					be saved{/if}
 			</span>
 		</div>
 		<p class="text">{store.factSentence(fact)}</p>
@@ -55,8 +53,16 @@
 					</span>{/each}
 			</p>
 		{/if}
-		{#if fact.similarTo}
-			<p class="flag">{fact.similarTo}. <a href="#compare">Compare</a></p>
+		{#if similar}
+			<!-- Opens to show the other fact's text. -->
+			<details class="flag">
+				<summary>
+					Similar to a fact in {similar.chapterId === fact.chapterId
+						? 'this chapter'
+						: store.chapterName(similar.chapterId)}. <span class="compare">Compare</span>
+				</summary>
+				<p>{store.factSentence(similar)}</p>
+			</details>
 		{/if}
 		{#if !grouped}
 			<button type="button" class="button quiet relate" onclick={() => onrelate(fact)}>
@@ -187,6 +193,11 @@
 		font-weight: 500;
 	}
 
+	.sync-state.refused {
+		color: var(--danger);
+		font-weight: 500;
+	}
+
 	.text {
 		font-size: 0.875rem;
 	}
@@ -196,8 +207,18 @@
 		color: var(--warn-ink);
 	}
 
-	.flag a {
+	.flag summary {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 4px;
+		min-height: var(--touch);
+		cursor: pointer;
+	}
+
+	.compare {
 		color: var(--accent-ink);
+		text-decoration: underline;
 	}
 
 	.relate {

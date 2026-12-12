@@ -22,7 +22,7 @@ You need Node.js 22.17 or newer.
    select id from auth.users where email = 'you@example.com';
    ```
 
-9. **Try it:** `npm run dev`, open http://localhost:5173, and sign in. The home page should say "Admin access: yes."
+9. **Try it:** `npm run dev`, open http://localhost:5173, and sign in. You land on the entry form. The home page (http://localhost:5173/) should say "Admin access: yes."
 
 ## Deploying (Netlify)
 

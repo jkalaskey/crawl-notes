@@ -1,4 +1,4 @@
-// Phase 3a: the prototype runs only in the browser, because its remembered
-// book and chapter live in the browser for now. In Phase 3b they come from
-// Justin's account and this file goes away.
+// These screens run only in the browser, not on the server first. What's
+// waiting to be saved and half-filled forms are kept on the device
+// (localStorage), which the server can't see.
 export const ssr = false;

@@ -1,11 +1,11 @@
-// TEMPORARY: placeholder data for the Phase 3a prototype. Replaced by
-// Supabase data in Phase 3b, then deleted.
+// Placeholder data for the tests. The app never uses it: its data comes from
+// Supabase (remote.ts).
 //
 // Books, chapters, entities and facts are fictional placeholders (CLAUDE.md,
 // hard rule 2). Entity types, Kinds and relationship types copy the starting
 // taxonomy in PROJECT.md. Sub-types are placeholders, because the real ones
 // are terms from the books. Like the real starting list, every Kind starts
-// out offered for every type; "Edit list" in the Kind picker narrows them.
+// out offered for every type.
 
 import type {
 	Book,
@@ -17,15 +17,16 @@ import type {
 	Kind,
 	NameType,
 	RelationshipType,
+	Snapshot,
 	Tag
 } from './types';
 
-export const books: Book[] = [
+const books: Book[] = [
 	{ id: 'b1', label: 'Book 1', title: 'Test Book One', isReleased: true },
 	{ id: 'b2', label: 'Book 2', title: 'Test Book Two', isReleased: false }
 ];
 
-export const chapters: Chapter[] = books.flatMap((book) => [
+const chapters: Chapter[] = books.flatMap((book) => [
 	{ id: `${book.id}-pro`, bookId: book.id, sortOrder: 0, label: 'Prologue' },
 	...Array.from({ length: 12 }, (_, i) => ({
 		id: `${book.id}-c${i + 1}`,
@@ -62,7 +63,7 @@ const typeNames = [
 	'AI',
 	'System'
 ];
-export const entityTypes: EntityType[] = typeNames.map((name) => ({
+const entityTypes: EntityType[] = typeNames.map((name) => ({
 	id: `t-${name}`,
 	name,
 	comesInMultiples: ['Item', 'Loot box', 'Mob'].includes(name)
@@ -71,7 +72,7 @@ export const entityTypes: EntityType[] = typeNames.map((name) => ({
 const t = (name: string) => `t-${name}`;
 
 // Placeholder sub-types for three of the types.
-export const entitySubtypes: EntitySubtype[] = [
+const entitySubtypes: EntitySubtype[] = [
 	['Character', '[Subtype A]'],
 	['Character', '[Subtype B]'],
 	['Character', '[Subtype C]'],
@@ -100,7 +101,7 @@ function kind(name: string, description: string, opts: Partial<Kind> = {}): Kind
 	};
 }
 
-export const kinds: Kind[] = [
+const kinds: Kind[] = [
 	kind('Description', 'What it is or looks like, how it works'),
 	kind('Backstory', "History from before the story's present, or revealed past"),
 	kind('Trait', 'Personality, habit or behavior'),
@@ -197,12 +198,12 @@ export const kinds: Kind[] = [
 	})
 ];
 
-export const nameTypes: NameType[] = [
+const nameTypes: NameType[] = [
 	{ id: 'n1', name: 'Name', isMainName: true },
 	{ id: 'n2', name: 'Nickname', isMainName: false }
 ];
 
-export const relationshipTypes: RelationshipType[] = [
+const relationshipTypes: RelationshipType[] = [
 	{ id: 'r1', name: 'member of', inverseName: 'has member', isSymmetric: false },
 	{ id: 'r2', name: 'mentor of', inverseName: 'mentored by', isSymmetric: false },
 	{ id: 'r3', name: 'owns', inverseName: 'owned by', isSymmetric: false },
@@ -213,7 +214,7 @@ export const relationshipTypes: RelationshipType[] = [
 	{ id: 'r8', name: 'sponsors', inverseName: 'sponsored by', isSymmetric: false }
 ];
 
-export const entities: Entity[] = [
+const entities: Entity[] = [
 	{
 		id: 'e1',
 		name: 'Test Character',
@@ -239,17 +240,10 @@ export const entities: Entity[] = [
 	}
 ];
 
-export const tags: Tag[] = [
+const tags: Tag[] = [
 	{ id: 'g1', name: 'Test Tag', uses: 14 },
 	{ id: 'g2', name: '[Tag B]', uses: 6 },
 	{ id: 'g3', name: '[Tag C]', uses: 2 }
-];
-
-// Earlier stat values, for "Last logged" and the template's {change} word.
-// Each is a fact in an earlier chapter: [subject, Kind, About, value, chapter].
-export const earlierValues: [string, string, string | null, number, string][] = [
-	['e1', 'k-Stat', 'e7', 8, 'b1-c2'],
-	['e1', 'k-Level', null, 2, 'b1-c3']
 ];
 
 function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequence'>): Fact {
@@ -257,22 +251,35 @@ function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequ
 		chapterId: 'b1-c4',
 		relatedEntityId: null,
 		relationshipTypeId: null,
-		newTypeId: null,
-		newSubtypeId: null,
-		newName: null,
-		newNameTypeId: null,
 		body: null,
 		valueNumber: null,
 		valueText: null,
 		quantity: null,
 		tagIds: [],
 		parentFactId: null,
-		sync: 'saved',
 		...f
 	};
 }
 
-export const facts: Fact[] = [
+const facts: Fact[] = [
+	// Earlier values, for "Last logged" and the template's {change} word.
+	fact({
+		id: 'f-stat',
+		chapterId: 'b1-c2',
+		sequence: 1,
+		entityId: 'e1',
+		kindId: 'k-Stat',
+		relatedEntityId: 'e7',
+		valueNumber: 8
+	}),
+	fact({
+		id: 'f-level',
+		chapterId: 'b1-c3',
+		sequence: 1,
+		entityId: 'e1',
+		kindId: 'k-Level',
+		valueNumber: 2
+	}),
 	fact({
 		id: 'f1',
 		sequence: 1,
@@ -294,8 +301,7 @@ export const facts: Fact[] = [
 		sequence: 3,
 		entityId: 'e2',
 		kindId: 'k-Trait',
-		body: 'Test Companion [trait you noticed].',
-		similarTo: 'Similar to a fact in Chapter 2'
+		body: 'Test Companion [trait you noticed].'
 	}),
 	fact({
 		id: 'f4',
@@ -313,3 +319,21 @@ export const facts: Fact[] = [
 		parentFactId: 'f4'
 	})
 ];
+
+/** A fresh copy of the placeholder data, as if it had just been loaded. */
+export function snapshot(): Snapshot {
+	return structuredClone({
+		books,
+		chapters,
+		entityTypes,
+		entitySubtypes,
+		nameTypes,
+		relationshipTypes,
+		kinds,
+		tags,
+		entities: entities.map((e) => ({ ...e, typeChapterId: e.firstChapterId })),
+		facts,
+		useOrder: entities.map((e) => e.id),
+		currentChapterId: 'b1-c4'
+	});
+}
