@@ -237,3 +237,12 @@ Reference mockup (desktop): the design canvas "DCC companion — fact entry tool
 - Rights and permissions from the author or publisher, before any public release.
 - Holding back new facts in a released book (deferred until a book is released, or after the Book 1 pilot): a "Released / Not released" toggle next to the book and chapter on the entry form. It starts on "Released" and keeps whatever Justin last set, saved with his account. "Not released" would hold back new facts, names and type reveals from readers. Needs a flag on those three tables and a matching check in the gating functions. Still open: whether edits to public facts are held too, and how held items go public.
 - Side works and reader gating (decided 2026-12-05): a side work's facts, names, and types count only if the reader has marked that side book as read. Readers pick side books one by one, so they can read one side story and its sequel but skip another. Still open: whether to group a side book with its sequels (a "side series") so readers can pick the whole group at once. A side work that runs alongside a main book, rather than between two, gets a single slot as an approximation.
+
+## Ideas (maybe later)
+
+Not planned and not in any phase. Nothing here should shape the schema or the screens until Justin decides to do it.
+
+- **Known kill count (reader app):** a running total of a character's kills up to the reader's position. It's only as good as the logging, so it depends on Justin recording kills meticulously. He isn't sure he wants to go that deep, at least not at first.
+  - It's called "known" because it counts only logged kills, and only from facts the reader can see (gating rules 5 and 7).
+  - Logging it would take a new Kind with the killer as the subject, the mob or boss as the About entity, and a quantity. The starting Kinds don't record who did the killing: "Status change" has no About entity.
+  - Kills in chapters logged before that Kind exists would have to be added by going back through those chapters.
