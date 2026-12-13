@@ -12,7 +12,8 @@
 	const screens = [
 		{ href: '/entry', label: 'Log facts' },
 		{ href: '/subjects/new', label: 'New subject' },
-		{ href: '/search', label: 'Search' }
+		{ href: '/search', label: 'Search' },
+		{ href: '/books', label: 'Books' }
 	];
 
 	// The header's height, shared as a CSS variable so a field reached with
@@ -166,6 +167,13 @@
 
 		.name {
 			display: none;
+		}
+
+		/* The links get a row of their own, under the logo and status. */
+		nav {
+			order: 1;
+			width: 100%;
+			justify-content: space-between;
 		}
 	}
 </style>

@@ -9,7 +9,8 @@
 import { getContext, setContext } from 'svelte';
 import { swapId } from '#lib/entry/queue.svelte.ts';
 import { emptyFactDraft, EntryStore, factArgs, type FactDraft } from '#lib/entry/store.svelte.ts';
-import type { Fact, FactEdit } from '#lib/entry/types.ts';
+import { newId } from '#lib/entry/id.ts';
+import type { Chapter, Fact, FactEdit } from '#lib/entry/types.ts';
 
 // What the Edit subject dialog can change.
 export type SubjectEdit = {
@@ -203,6 +204,109 @@ export class CleanupStore extends EntryStore {
 		this.dropRefusedEdits(id);
 		this.run('delete_entity', { p_id: id });
 		this.tidyDraft(); // the entry form may have had it picked
+	}
+
+	// --- Books and chapters ---
+	//
+	// PROTOTYPE: setReleased, insertChapter, and updateChapter only change
+	// what's on screen. Once the Books screen is approved, each becomes a save
+	// through the queue, like the changes above.
+
+	/** Shows or hides everything in a book for readers. */
+	setReleased(bookId: string, isReleased: boolean) {
+		const book = this.books.find((b) => b.id === bookId);
+		if (book) book.isReleased = isReleased;
+	}
+
+	/**
+	 * Where a new chapter most likely goes: a numbered one before the next
+	 * higher number, anything else at the end. Returns the chapter it goes
+	 * after, or '' for first in the book.
+	 */
+	placeForLabel(bookId: string, label: string) {
+		const isNumber = (text: string) => /^\d+$/.test(text.trim());
+		const chapters = this.chaptersOf(bookId);
+		const next = isNumber(label)
+			? chapters.findIndex((c) => isNumber(c.label) && Number(c.label) > Number(label))
+			: -1;
+		const after = next === -1 ? chapters.length - 1 : next - 1;
+		return chapters[after]?.id ?? '';
+	}
+
+	// A book's chapters with one of them (or a new one) put after another.
+	private withChapterAfter(chapter: Chapter, afterId: string) {
+		const order = this.chaptersOf(chapter.bookId).filter((c) => c.id !== chapter.id);
+		order.splice(order.findIndex((c) => c.id === afterId) + 1, 0, chapter);
+		return order;
+	}
+
+	/** Adds a chapter anywhere in a book, and returns its id. */
+	insertChapter(bookId: string, label: string, afterId: string) {
+		const chapter: Chapter = { id: newId(), bookId, sortOrder: 0, label: label.trim() };
+		const order = this.withChapterAfter(chapter, afterId);
+		this.chapters.push(chapter);
+		this.renumber(order);
+		return chapter.id;
+	}
+
+	/** Renames a chapter and puts it after another one. Its facts stay in it. */
+	updateChapter(id: string, label: string, afterId: string) {
+		const chapter = this.chapters.find((c) => c.id === id);
+		if (!chapter) return;
+		chapter.label = label.trim();
+		this.renumber(this.withChapterAfter(chapter, afterId));
+	}
+
+	private renumber(order: Chapter[]) {
+		const places = new Map(order.map((c, i) => [c.id, i]));
+		for (const c of this.chapters) c.sortOrder = places.get(c.id) ?? c.sortOrder;
+	}
+
+	/**
+	 * What putting a chapter somewhere else would break that's fine now: facts
+	 * that would come before a subject in them first appears (early), and facts
+	 * that would come before the fact they replace.
+	 */
+	moveProblems(id: string, afterId: string) {
+		const chapter = this.chapters.find((c) => c.id === id);
+		if (!chapter) return { early: 0, replaces: 0 };
+		const order = this.withChapterAfter(chapter, afterId).map((c) => c.id);
+		const book = this.books.findIndex((b) => b.id === chapter.bookId) * 1000;
+
+		const now = (chapterId: string | undefined) => this.position(chapterId);
+		const then = (chapterId: string | undefined) => {
+			const place = order.indexOf(chapterId ?? '');
+			return place === -1 ? now(chapterId) : book + place;
+		};
+		const isEarly = (f: Fact, place: typeof now) =>
+			[f.entityId, f.relatedEntityId].some(
+				(e) => e !== null && place(f.chapterId) < place(this.firstName(e)?.chapterId)
+			);
+		const isBeforeReplaced = (f: Fact, place: typeof now) => {
+			const older = this.fact(f.supersedesFactId);
+			return older !== null && place(f.chapterId) < place(older.chapterId);
+		};
+		return {
+			early: this.facts.filter((f) => isEarly(f, then) && !isEarly(f, now)).length,
+			replaces: this.facts.filter((f) => isBeforeReplaced(f, then) && !isBeforeReplaced(f, now))
+				.length
+		};
+	}
+
+	/** Whether a chapter can be deleted: it's empty, and it isn't the only one there is. */
+	canDeleteChapter(id: string) {
+		return this.chapters.length > 1 && this.chapterIsEmpty(id);
+	}
+
+	/** Deletes an empty chapter. If it's the current one, its neighbor becomes current. */
+	deleteChapter(id: string) {
+		if (!this.canDeleteChapter(id)) return;
+		if (this.chapterId === id) {
+			const ordered = this.orderedChapters;
+			const i = ordered.findIndex((c) => c.id === id);
+			this.setChapter((ordered[i - 1] ?? ordered[i + 1]).id);
+		}
+		this.run('remove_chapter', { p_id: id });
 	}
 }
 

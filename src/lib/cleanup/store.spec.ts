@@ -273,3 +273,78 @@ describe('typeBefore', () => {
 		expect(store.typeBefore('e2', store.fact('x8')!)).toMatchObject({ subtypeId: null });
 	});
 });
+
+describe('books and chapters', () => {
+	const labels = (store: CleanupStore, bookId = 'b1') =>
+		store.chaptersOf(bookId).map((c) => c.label);
+
+	it('releases a book, and takes it back', async () => {
+		const store = await open();
+		const released = () => store.books.find((b) => b.id === 'b2')!.isReleased;
+		store.setReleased('b2', true);
+		expect(released()).toBe(true);
+		store.setReleased('b2', false);
+		expect(released()).toBe(false);
+	});
+
+	it('inserts a chapter where it belongs, without moving any facts', async () => {
+		const store = await open();
+		const before = store.facts.map((f) => [f.id, store.chapterLabel(f.chapterId)]);
+		store.insertChapter('b1', ' Interlude ', 'b1-c2');
+		store.insertChapter('b1', '[First]', '');
+		expect(labels(store).slice(0, 6)).toEqual(['[First]', 'Prologue', '1', '2', 'Interlude', '3']);
+		expect(store.facts.map((f) => [f.id, store.chapterLabel(f.chapterId)])).toEqual(before);
+		// The other book keeps its order.
+		expect(labels(store, 'b2').slice(0, 3)).toEqual(['Prologue', '1', '2']);
+	});
+
+	it('suggests a place for a numbered chapter by its number', async () => {
+		const store = await open();
+		store.deleteChapter('b1-c11');
+		expect(store.placeForLabel('b1', '11')).toBe('b1-c10');
+		expect(store.placeForLabel('b1', '13')).toBe('b1-c12');
+		expect(store.placeForLabel('b1', 'Epilogue')).toBe('b1-c12');
+		store.deleteChapter('b2-pro');
+		expect(store.placeForLabel('b2', '0')).toBe('');
+	});
+
+	it('renames and moves a chapter in one go', async () => {
+		const store = await open();
+		store.updateChapter('b1-pro', 'Interlude', 'b1-c3');
+		expect(labels(store).slice(0, 5)).toEqual(['1', '2', '3', 'Interlude', '4']);
+	});
+
+	it('says which facts a move would put out of order', async () => {
+		const store = await open();
+		const none = { early: 0, replaces: 0 };
+		const before = store.chaptersOf('b1').findIndex((c) => c.id === 'b1-c9') - 1;
+		expect(store.moveProblems('b1-c9', store.chaptersOf('b1')[before].id)).toEqual(none);
+
+		// A chapter with facts in it, put before the subjects in them appear.
+		const entity = store.firstName('e1')!;
+		entity.chapterId = 'b1-c5';
+		store.facts = [
+			{ ...store.fact('x6')!, entityId: 'e1', relatedEntityId: null, supersedesFactId: null },
+			{
+				...store.fact('x7')!,
+				entityId: 'e1',
+				relatedEntityId: null,
+				chapterId: 'b1-c7',
+				supersedesFactId: 'x6'
+			}
+		];
+		expect(store.moveProblems('b1-c6', 'b1-c2')).toEqual({ early: 1, replaces: 0 });
+		expect(store.moveProblems('b1-c7', 'b1-c5')).toEqual({ early: 0, replaces: 1 });
+		expect(store.moveProblems('b1-c7', 'b1-c2')).toEqual({ early: 1, replaces: 1 });
+	});
+
+	it('deletes an empty chapter anywhere in a book, but not one in use', async () => {
+		const store = await open();
+		store.setChapter('b1-c11');
+		store.deleteChapter('b1-c11');
+		expect(labels(store)).not.toContain('11');
+		expect(store.chapterId).toBe('b1-c10');
+		store.deleteChapter('b1-c1');
+		expect(labels(store)).toContain('1');
+	});
+});
