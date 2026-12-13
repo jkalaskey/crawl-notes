@@ -11,6 +11,8 @@
 // part of the page that shows it updates.
 
 import { getContext, setContext } from 'svelte';
+// IDs are made here, before saving, so a retried save can't add a row twice.
+import { newId } from './id';
 import { swapId, type DeviceStorage, type Job, type SaveArgs, type SaveName } from './queue.svelte';
 import type { SaveQueue } from './queue.svelte';
 import { normalizeName, similarity } from './similar';
@@ -39,9 +41,6 @@ const SIMILAR_FACT = 0.5;
 
 // How old the loaded data can get before coming back to the page reloads it.
 const STALE_MS = 60_000;
-
-// IDs are made here, before saving, so a retried save can't add a row twice.
-const newId = () => crypto.randomUUID();
 
 // A half-filled form. Both live in the store, not in their pages, because a
 // page forgets its own values when you leave it and the store doesn't.

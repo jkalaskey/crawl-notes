@@ -14,6 +14,7 @@
 // saving, and the database functions ignore an ID they already have.
 
 import type { Database } from '#lib/database.types.ts';
+import { newId } from './id';
 
 type Functions = Database['public']['Functions'];
 
@@ -126,7 +127,7 @@ export class SaveQueue {
 		// Time first, then a counter, so keys sort in the order jobs were added.
 		// The random end keeps two tabs apart.
 		const counter = String(this.added++).padStart(6, '0');
-		return `${this.prefix}${Date.now()}-${counter}-${crypto.randomUUID().slice(0, 8)}`;
+		return `${this.prefix}${Date.now()}-${counter}-${newId().slice(0, 8)}`;
 	}
 
 	add<F extends SaveName>(fn: F, args: SaveArgs<F>): Job {
