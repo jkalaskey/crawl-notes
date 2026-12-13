@@ -978,6 +978,8 @@ export type Database = {
 			};
 			add_name_type: { Args: { p_id: string; p_name: string }; Returns: string };
 			add_tag: { Args: { p_id: string; p_name: string }; Returns: string };
+			delete_entity: { Args: { p_id: string }; Returns: string };
+			delete_fact: { Args: { p_id: string }; Returns: string };
 			reader_entities: {
 				Args: { at_chapter: string; side_books_read?: string[] };
 				Returns: {
@@ -1068,6 +1070,42 @@ export type Database = {
 			set_current_chapter: { Args: { p_id: string }; Returns: string };
 			set_kind_for_type: {
 				Args: { p_entity_type_id: string; p_id: string; p_on: boolean };
+				Returns: string;
+			};
+			update_entity: {
+				Args: {
+					p_chapter_id: string;
+					p_display_name_id: string;
+					p_entity_subtype_id?: string;
+					p_entity_type_id?: string;
+					p_id: string;
+					p_internal_name?: string;
+					p_name: string;
+					p_name_id: string;
+					p_notes?: string;
+				};
+				Returns: string;
+			};
+			update_fact: {
+				Args: {
+					p_body?: string;
+					p_chapter_id: string;
+					p_entity_id: string;
+					p_id: string;
+					p_kind_id: string;
+					p_new_name?: string;
+					p_new_name_type_id?: string;
+					p_new_subtype_id?: string;
+					p_new_type_id?: string;
+					p_parent_fact_id?: string;
+					p_quantity?: number;
+					p_related_entity_id?: string;
+					p_relationship_type_id?: string;
+					p_supersedes_fact_id?: string;
+					p_tag_ids?: string[];
+					p_value_number?: number;
+					p_value_text?: string;
+				};
 				Returns: string;
 			};
 		};

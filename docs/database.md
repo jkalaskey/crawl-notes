@@ -34,8 +34,9 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 | Class gained, Class lost, and Race Kinds                                          | Built  | Migration 13 (class_and_race_kinds)     |
 | Quantities on facts                                                               | Built  | Migration 14 (fact_quantity)            |
 | `author_settings` table, and the functions the entry form saves with              | Built  | Migration 15 (save_functions)           |
+| Functions that edit and delete facts and subjects                                 | Built  | Migration 16 (edit_functions)           |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, `drop_fact_ref`, `rename_type_change_kind`, `class_and_race_kinds`, `fact_quantity`, and `save_functions` (migrations 7–15).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, `drop_fact_ref`, `rename_type_change_kind`, `class_and_race_kinds`, `fact_quantity`, `save_functions`, and `edit_functions` (migrations 7–16).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -234,10 +235,10 @@ Every taxonomy table has `id`, `created_at` and `updated_at`, filled in automati
 
 What an entity can be: Character, Location, Item, and so on.
 
-| Field                | What it holds                                                                                        | Required?         |
-| -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
-| `name`               | The type's name                                                                                      | Yes               |
-| `description`        | When to use it, in your own words                                                                    | No                |
+| Field                | What it holds                                                                                         | Required?         |
+| -------------------- | ----------------------------------------------------------------------------------------------------- | ----------------- |
+| `name`               | The type's name                                                                                       | Yes               |
+| `description`        | When to use it, in your own words                                                                     | No                |
 | `comes_in_multiples` | Whether things of this type come several at once. On for Item, Loot box, and Mob in the starting list | Yes (default off) |
 
 #### entity_subtypes
@@ -258,18 +259,18 @@ A finer kind within one entity type: Character → Native, Item → Consumable, 
 
 What sort of fact a fact is: Description, Stat, Item gained and so on. Each Kind's switches decide which fields the entry form shows.
 
-| Field                     | What it holds                                                                                                                              | Required?            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
-| `name`                    | The Kind's name                                                                                                                            | Yes                  |
-| `description`             | Its definition, which keeps entries consistent over months                                                                                 | No                   |
-| `value_type`              | Which value field the form shows: `none`, `number` or `text`                                                                               | Yes (default `none`) |
-| `value_required`          | Whether the value must be filled in                                                                                                        | Yes (default off)    |
-| `needs_related_entity`    | Shows the "About" picker: the item, stat, spell, or other entity the fact points at                                                        | Yes (default off)    |
-| `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                            | Yes (default off)    |
-| `changes_entity_type`     | Marks the "Subject type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely | Yes (default off)    |
-| `adds_name`               | Marks the "New name" Kind, which also records a name. Found by this switch too                                                             | Yes (default off)    |
-| `has_quantity`            | Whether facts of this Kind can have a quantity. On for Item gained, Item lost, Appears, and Status change in the starting list (see "Quantities" below)    | Yes (default off)    |
-| `text_template`           | A sentence template, such as `Status change: {value}`, so facts of this Kind don't need typing (see "Sentence templates" below)            | No                   |
+| Field                     | What it holds                                                                                                                                           | Required?            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `name`                    | The Kind's name                                                                                                                                         | Yes                  |
+| `description`             | Its definition, which keeps entries consistent over months                                                                                              | No                   |
+| `value_type`              | Which value field the form shows: `none`, `number` or `text`                                                                                            | Yes (default `none`) |
+| `value_required`          | Whether the value must be filled in                                                                                                                     | Yes (default off)    |
+| `needs_related_entity`    | Shows the "About" picker: the item, stat, spell, or other entity the fact points at                                                                     | Yes (default off)    |
+| `needs_relationship_type` | Shows the relationship type picker ("member of", "allied with")                                                                                         | Yes (default off)    |
+| `changes_entity_type`     | Marks the "Subject type change" Kind, which also records the entity's new type. The app finds it by this switch, so you can rename the Kind freely      | Yes (default off)    |
+| `adds_name`               | Marks the "New name" Kind, which also records a name. Found by this switch too                                                                          | Yes (default off)    |
+| `has_quantity`            | Whether facts of this Kind can have a quantity. On for Item gained, Item lost, Appears, and Status change in the starting list (see "Quantities" below) | Yes (default off)    |
+| `text_template`           | A sentence template, such as `Status change: {value}`, so facts of this Kind don't need typing (see "Sentence templates" below)                         | No                   |
 
 Rules:
 
@@ -353,6 +354,7 @@ An entity's type and sub-type over time. Fields: `entity_id`, `entity_type_id`, 
 - One type per entity per chapter (`entity_type_reveals_entity_chapter_key`), so "the newest" is never a tie.
 - The sub-type must belong to the row's type (`entity_type_reveals_subtype_fkey`), so a reveal can't pair Item with a Character sub-type.
 - `fact_id` links a reveal to the "Subject type change" fact that recorded it. Deleting that fact deletes the reveal with it. The first type, picked when you create an entity, has no fact.
+- An entity is never left without a type. If a "Subject type change" took the place of the first type (see "One type per chapter" under Save functions), deleting that fact keeps its type as the first one. You can then correct it with Edit on the subject's page.
 
 #### facts
 
@@ -405,7 +407,7 @@ Facts that need attention, one row per problem: `fact_id` and an `issue` code. I
 | `relationship_missing`      | The Kind needs a relationship type and there isn't one   |
 | `relationship_not_expected` | There's a relationship type the Kind doesn't use         |
 | `kind_not_for_type`         | The subject's newest type isn't one the Kind is for      |
-| `type_change_not_recorded`  | A "Subject type change" fact with no type reveal                 |
+| `type_change_not_recorded`  | A "Subject type change" fact with no type reveal         |
 | `type_reveal_mismatch`      | Its type reveal is on another entity or chapter          |
 | `name_not_recorded`         | A "New name" fact with no name linked to it              |
 | `name_mismatch`             | Its name is on another entity or chapter                 |
@@ -445,7 +447,7 @@ Some things come several at once: five loot boxes, three mobs. The form shows a 
 A fact can be grouped under a lead fact (`parent_fact_id`), for things that happen at the same time because of one action: "[Hit by a spell]", then "Status change: Unconscious" and "Stat: Dexterity raises to 10".
 
 - One level only: a grouped fact can't have its own group.
-- A grouped fact always shares its lead fact's chapter. Move the lead and its group moves with it. To move a grouped fact on its own, take it out of the group first.
+- A grouped fact always shares its lead fact's chapter. Move the lead and its group moves with it, in the same order. To move a grouped fact on its own, take it out of the group first.
 - Grouped facts can be about other entities than the lead fact.
 - A lead fact can't be deleted while facts are grouped under it.
 - Readers see grouped facts right after their lead fact. If the lead is still hidden from a reader, each grouped fact shows on its own.
@@ -462,18 +464,22 @@ Fuzzy-matching indexes on entity names and fact text power the "did you mean…"
 
 ### Save functions
 
-The entry form never writes to the tables directly. It calls one **function** (a named piece of code stored in the database) per thing it saves.
+The authoring screens never write to the tables directly. It calls one **function** (a named piece of code stored in the database) per thing it saves.
 
-| Function              | What it does                                                                                                           |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `save_fact`           | Adds a fact and its tags, plus the new type or new name for the two Kinds that record one                              |
-| `save_entity`         | Adds a subject with its first name and type                                                                            |
-| `add_chapter`         | Adds a chapter at the end of a book                                                                                    |
-| `remove_chapter`      | Removes a chapter, unless something points at it                                                                       |
-| `set_current_chapter` | Remembers the chapter you're on                                                                                        |
-| `add_kind`            | Adds a Kind, offered for one type                                                                                      |
-| `set_kind_for_type`   | Turns a Kind on or off for a type. Won't turn off the last one, because a Kind with no types listed is offered for all |
-| `add_tag`, `add_entity_type`, `add_entity_subtype`, `add_name_type` | Add a term                                                               |
+| Function                                                            | What it does                                                                                                                 |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `save_fact`                                                         | Adds a fact and its tags, plus the new type or new name for the two Kinds that record one                                    |
+| `save_entity`                                                       | Adds a subject with its first name and type                                                                                  |
+| `update_fact`                                                       | Changes a fact, its tags, and the type or name it recorded. In another chapter it goes to the end                            |
+| `delete_fact`                                                       | Deletes a fact, with the type or name it recorded                                                                            |
+| `update_entity`                                                     | Changes a subject's first name and type, where it first appears, the name shown in the tool, and its private label and notes |
+| `delete_entity`                                                     | Deletes a subject that isn't in any fact                                                                                     |
+| `add_chapter`                                                       | Adds a chapter at the end of a book                                                                                          |
+| `remove_chapter`                                                    | Removes a chapter, unless something points at it                                                                             |
+| `set_current_chapter`                                               | Remembers the chapter you're on                                                                                              |
+| `add_kind`                                                          | Adds a Kind, offered for one type                                                                                            |
+| `set_kind_for_type`                                                 | Turns a Kind on or off for a type. Won't turn off the last one, because a Kind with no types listed is offered for all       |
+| `add_tag`, `add_entity_type`, `add_entity_subtype`, `add_name_type` | Add a term                                                                                                                   |
 
 Why functions:
 
@@ -481,9 +487,13 @@ Why functions:
 - **Safe to repeat.** When the signal drops, the app can't always tell whether a save got through, so it sends it again. A function that sees an ID it already has does nothing.
 - **Two devices can add the same thing.** If your phone already added a tag with that name, the function returns that tag's ID and the app switches to it.
 
-They run with the caller's own access, so only admins can save with them. `tests/db/saving.test.ts` checks all of this.
+They run with the caller's own access, so only admins can save with them. `tests/db/saving.test.ts` and `tests/db/editing.test.ts` check all of this.
 
 **One type per chapter:** a "Subject type change" logged in the chapter where the subject first appears replaces its first type, because a subject has one type per chapter.
+
+**Editing sends the whole form.** `update_fact` and `update_entity` take every field, not only the changed ones, and a field left out is emptied. If both devices edit the same thing, the last save wins, and the history keeps the earlier version. If the fact or subject was deleted on the other device, the edit is refused and stays listed in the app, so what you typed isn't lost.
+
+**What can't be deleted:** a fact with others grouped under it, a fact that a newer one replaces, and a subject that any fact involves.
 
 ## 3. How positions work
 
