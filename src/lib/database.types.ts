@@ -980,6 +980,16 @@ export type Database = {
 			add_tag: { Args: { p_id: string; p_name: string }; Returns: string };
 			delete_entity: { Args: { p_id: string }; Returns: string };
 			delete_fact: { Args: { p_id: string }; Returns: string };
+			insert_chapter: {
+				Args: {
+					p_after_id?: string;
+					p_book_id: string;
+					p_id: string;
+					p_label: string;
+					p_renumber?: boolean;
+				};
+				Returns: string;
+			};
 			reader_entities: {
 				Args: { at_chapter: string; side_books_read?: string[] };
 				Returns: {
@@ -1067,9 +1077,22 @@ export type Database = {
 				};
 				Returns: string;
 			};
+			set_book_released: {
+				Args: { p_id: string; p_is_released: boolean };
+				Returns: string;
+			};
 			set_current_chapter: { Args: { p_id: string }; Returns: string };
 			set_kind_for_type: {
 				Args: { p_entity_type_id: string; p_id: string; p_on: boolean };
+				Returns: string;
+			};
+			update_chapter: {
+				Args: {
+					p_after_id?: string;
+					p_id: string;
+					p_label: string;
+					p_renumber?: boolean;
+				};
 				Returns: string;
 			};
 			update_entity: {

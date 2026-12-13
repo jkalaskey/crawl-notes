@@ -35,8 +35,9 @@ A **database** is a set of **tables**. A table is like a spreadsheet: each **row
 | Quantities on facts                                                               | Built  | Migration 14 (fact_quantity)            |
 | `author_settings` table, and the functions the entry form saves with              | Built  | Migration 15 (save_functions)           |
 | Functions that edit and delete facts and subjects                                 | Built  | Migration 16 (edit_functions)           |
+| Functions that release a book, and insert, rename, and move chapters              | Built  | Migration 17 (chapter_functions)        |
 
-The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, `drop_fact_ref`, `rename_type_change_kind`, `class_and_race_kinds`, `fact_quantity`, `save_functions`, and `edit_functions` (migrations 7–16).
+The migration files are `admins` (Phase 0), then `foundations`, `structure`, `taxonomy`, `content`, `reader_gating`, and `fact_templates_and_groups` (Phase 1, migrations 1–6), then `entity_subtypes`, `taxonomy_updates`, `name_types`, `split_buff_debuff`, `drop_fact_ref`, `rename_type_change_kind`, `class_and_race_kinds`, `fact_quantity`, `save_functions`, `edit_functions`, and `chapter_functions` (migrations 7–17).
 
 No migration contains series, book or chapter data: you add those yourself. The only data a migration adds is the starting taxonomy list from `PROJECT.md`, which you can edit like any other row.
 
@@ -181,7 +182,7 @@ The same trick works for chapter `sort_order` and for `number`.
 
 ### chapters
 
-**What it is for:** one row per chapter, including prologues and interludes. You enter the chapter list for each book yourself, and can add chapters from the entry form as you read.
+**What it is for:** one row per chapter, including prologues and interludes. You enter the chapter list for each book yourself: from the entry form as you read, or on the Books screen, which can also insert, rename, and move them.
 
 | Field        | What it holds                                              | Required? | Notes                                                                 |
 | ------------ | ---------------------------------------------------------- | --------- | --------------------------------------------------------------------- |
@@ -464,7 +465,7 @@ Fuzzy-matching indexes on entity names and fact text power the "did you mean…"
 
 ### Save functions
 
-The authoring screens never write to the tables directly. It calls one **function** (a named piece of code stored in the database) per thing it saves.
+The authoring screens never write to the tables directly. They call one **function** (a named piece of code stored in the database) per thing it saves.
 
 | Function                                                            | What it does                                                                                                                 |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -475,6 +476,9 @@ The authoring screens never write to the tables directly. It calls one **functio
 | `update_entity`                                                     | Changes a subject's first name and type, where it first appears, the name shown in the tool, and its private label and notes |
 | `delete_entity`                                                     | Deletes a subject that isn't in any fact                                                                                     |
 | `add_chapter`                                                       | Adds a chapter at the end of a book                                                                                          |
+| `insert_chapter`                                                    | Adds a chapter anywhere in a book. Can renumber the chapters after it                                                        |
+| `update_chapter`                                                    | Renames a chapter and moves it within its book. Can renumber the chapters after it                                           |
+| `set_book_released`                                                 | Releases a book to readers, or takes it back                                                                                 |
 | `remove_chapter`                                                    | Removes a chapter, unless something points at it                                                                             |
 | `set_current_chapter`                                               | Remembers the chapter you're on                                                                                              |
 | `add_kind`                                                          | Adds a Kind, offered for one type                                                                                            |
@@ -487,13 +491,15 @@ Why functions:
 - **Safe to repeat.** When the signal drops, the app can't always tell whether a save got through, so it sends it again. A function that sees an ID it already has does nothing.
 - **Two devices can add the same thing.** If your phone already added a tag with that name, the function returns that tag's ID and the app switches to it.
 
-They run with the caller's own access, so only admins can save with them. `tests/db/saving.test.ts` and `tests/db/editing.test.ts` check all of this.
+They run with the caller's own access, so only admins can save with them. `tests/db/saving.test.ts`, `tests/db/editing.test.ts`, and `tests/db/chapters.test.ts` check all of this.
 
 **One type per chapter:** a "Subject type change" logged in the chapter where the subject first appears replaces its first type, because a subject has one type per chapter.
 
 **Editing sends the whole form.** `update_fact` and `update_entity` take every field, not only the changed ones, and a field left out is emptied. If both devices edit the same thing, the last save wins, and the history keeps the earlier version. If the fact or subject was deleted on the other device, the edit is refused and stays listed in the app, so what you typed isn't lost.
 
 **What can't be deleted:** a fact with others grouped under it, a fact that a newer one replaces, and a subject that any fact involves.
+
+**Renumbering chapters.** If a chapter was skipped, inserting it under a number that's taken can push every numbered chapter after it up by one. Changing a chapter's number can shift the ones after it by the same amount, up or down. Only labels change: facts point at a chapter's ID, so they stay in the chapter they were logged in. Named chapters ("Interlude") keep their names. If two chapters would end up with the same number, nothing is saved.
 
 ## 3. How positions work
 
