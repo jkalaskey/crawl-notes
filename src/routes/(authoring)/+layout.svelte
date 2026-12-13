@@ -1,16 +1,17 @@
 <!--
-	Shared frame for the authoring screens (Log facts, New subject): the
-	header, the fonts and styles, and one store both screens read from. It
-	loads everything from Supabase, then shows the screen.
+	Shared frame for the authoring screens (Log facts, New subject, Search, and
+	each subject's page): the header, the fonts and styles, and one store they
+	all read from. It loads everything from Supabase, then shows the screen.
 -->
 <script lang="ts">
 	import '#lib/entry/entry.css';
+	import { CleanupStore, setCleanupStore } from '#lib/cleanup/store.svelte.ts';
 	import FirstChapter from '#lib/entry/FirstChapter.svelte';
 	import { SaveQueue } from '#lib/entry/queue.svelte.ts';
 	import RefusedSaves from '#lib/entry/RefusedSaves.svelte';
 	import { createSender, loadSnapshot } from '#lib/entry/remote.ts';
 	import SessionHeader from '#lib/entry/SessionHeader.svelte';
-	import { EntryStore, setEntryStore } from '#lib/entry/store.svelte.ts';
+	import { setEntryStore } from '#lib/entry/store.svelte.ts';
 	import { browserSupabase } from '#lib/supabase.ts';
 	import type { LayoutProps } from './$types';
 
@@ -20,13 +21,15 @@
 	// svelte-ignore state_referenced_locally
 	const owner = data.userId;
 	const supabase = browserSupabase();
-	const store = new EntryStore({
+	const store = new CleanupStore({
 		queue: new SaveQueue(createSender(supabase), localStorage, owner),
 		load: () => loadSnapshot(supabase),
 		storage: localStorage,
 		owner
 	});
+	// The same store twice: the entry form's parts only know the smaller one.
 	setEntryStore(store);
+	setCleanupStore(store);
 
 	void store.refresh();
 	// Send anything left over from last time.

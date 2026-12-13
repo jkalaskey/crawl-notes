@@ -1,10 +1,8 @@
-// Placeholder data for the cleanup prototype: the entry form's test data,
-// plus enough facts to fill a subject's page. All of it is made up
-// (CLAUDE.md, hard rule 2).
+// Placeholder data for the cleanup tests: the entry form's test data,
+// plus facts of more Kinds. All of it is made up (CLAUDE.md, hard rule 2).
 
 import { snapshot } from '#lib/entry/fixtures.ts';
 import type { Fact, Snapshot } from '#lib/entry/types.ts';
-import type { SubjectName, TypeReveal } from './store.svelte';
 
 type Extra = Partial<Fact> & Pick<Fact, 'id' | 'chapterId' | 'sequence' | 'entityId' | 'kindId'>;
 
@@ -106,12 +104,8 @@ const extra: Extra[] = [
 	}
 ];
 
-/** The placeholder data, and each subject's names and types over time. */
-export function cleanupSnapshot(): {
-	data: Snapshot;
-	names: SubjectName[];
-	typeReveals: TypeReveal[];
-} {
+/** A fresh copy of the placeholder data, as if it had just been loaded. */
+export function cleanupSnapshot(): Snapshot {
 	const data = snapshot();
 	data.facts.push(
 		...extra.map((f) => ({
@@ -123,21 +117,14 @@ export function cleanupSnapshot(): {
 			quantity: null,
 			tagIds: [],
 			parentFactId: null,
+			supersedesFactId: null,
 			...f
 		}))
 	);
 
-	const names: SubjectName[] = data.entities.map((e) => ({
-		id: `name-${e.id}`,
-		entityId: e.id,
-		name: e.name,
-		nameTypeId: 'n1',
-		chapterId: e.firstChapterId!,
-		isDisplay: true,
-		factId: null
-	}));
-	names.push({
-		id: 'name-x7',
+	// What the "New name" and "Subject type change" facts recorded.
+	data.names.push({
+		id: 'x7',
 		entityId: 'e1',
 		name: '[Nickname A]',
 		nameTypeId: 'n2',
@@ -145,32 +132,15 @@ export function cleanupSnapshot(): {
 		isDisplay: false,
 		factId: 'x7'
 	});
-
-	const typeReveals: TypeReveal[] = data.entities.map((e) => ({
-		id: `type-${e.id}`,
-		entityId: e.id,
-		typeId: e.typeId,
-		subtypeId: e.subtypeId ?? null,
-		chapterId: e.firstChapterId!,
-		factId: null
-	}));
-	typeReveals.push({
-		id: 'type-x8',
+	data.typeReveals.push({
 		entityId: 'e2',
 		typeId: 't-Character',
 		subtypeId: 's2',
 		chapterId: 'b1-c9',
 		factId: 'x8'
 	});
-
-	// What the lists show matches the newest of each.
 	const companion = data.entities.find((e) => e.id === 'e2')!;
 	Object.assign(companion, { subtypeId: 's2', typeChapterId: 'b1-c9' });
-	const main = data.entities.find((e) => e.id === 'e1')!;
-	Object.assign(main, {
-		internalName: '[Private label]',
-		notes: '[Private notes: something to check on the next re-read.]'
-	});
 
-	return { data, names, typeReveals };
+	return data;
 }

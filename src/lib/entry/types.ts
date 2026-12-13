@@ -1,6 +1,6 @@
 // The shapes the entry form works with. They follow the database tables
 // (see docs/database.md) but only keep the fields the form needs.
-// load.ts fills them from Supabase.
+// remote.ts fills them from Supabase.
 
 export type Book = {
 	id: string;
@@ -37,6 +37,28 @@ export type Entity = {
 	firstChapterId?: string; // where its first name is revealed
 	internalName?: string; // a label only Justin sees
 	notes?: string; // notes only Justin sees
+};
+
+// One of a subject's names. `factId` is the "New name" fact that recorded
+// it; a subject's first name has none.
+export type SubjectName = {
+	id: string;
+	entityId: string;
+	name: string;
+	nameTypeId: string;
+	chapterId: string;
+	isDisplay: boolean; // the name these screens show
+	factId: string | null;
+};
+
+// What a subject is from some chapter on. `factId` is the "Subject type
+// change" fact that recorded it; a subject's first type has none.
+export type TypeReveal = {
+	entityId: string;
+	typeId: string;
+	subtypeId: string | null;
+	chapterId: string;
+	factId: string | null;
 };
 
 export type ValueType = 'none' | 'number' | 'text';
@@ -84,15 +106,19 @@ export type Fact = {
 	quantity: number | null; // how many at once; null when the Kind doesn't use it
 	tagIds: string[];
 	parentFactId: string | null;
+	supersedesFactId: string | null; // the older fact this one replaces inside the story
 };
 
 // What the form hands over to save. Two Kinds also record something else.
-export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence'> & {
+export type NewFact = Omit<Fact, 'id' | 'chapterId' | 'sequence' | 'supersedesFactId'> & {
 	newTypeId: string | null; // only for the Subject type change Kind
 	newSubtypeId: string | null; // optional, with newTypeId
 	newName: string | null; // only for the New name Kind
 	newNameTypeId: string | null; // with newName
 };
+
+// What the Edit fact dialog hands over: the same, plus what only it can set.
+export type FactEdit = NewFact & Pick<Fact, 'chapterId' | 'supersedesFactId'>;
 
 // Everything the authoring screens work with, as it was when it was loaded.
 export type Snapshot = {
@@ -105,6 +131,8 @@ export type Snapshot = {
 	kinds: Kind[];
 	tags: Tag[];
 	entities: Entity[];
+	names: SubjectName[];
+	typeReveals: TypeReveal[];
 	facts: Fact[];
 	useOrder: string[]; // subject ids, least recently used first
 	currentChapterId: string | null; // the one saved with Justin's account

@@ -2,12 +2,15 @@
 	Fact entry. See src/lib/entry/ for the pieces.
 -->
 <script lang="ts">
+	import EditFact from '#lib/cleanup/EditFact.svelte';
+	import { getCleanupStore } from '#lib/cleanup/store.svelte.ts';
 	import ChapterList from '#lib/entry/ChapterList.svelte';
 	import FactForm from '#lib/entry/FactForm.svelte';
-	import { getEntryStore } from '#lib/entry/store.svelte.ts';
 	import type { Fact } from '#lib/entry/types.ts';
 
-	const store = getEntryStore();
+	const store = getCleanupStore();
+
+	let editFact: EditFact;
 
 	// `draft.leadId` is the lead fact, while adding facts grouped under it.
 	const draft = $derived(store.factDraft);
@@ -35,9 +38,16 @@
 	</div>
 
 	<div class="list-column">
-		<ChapterList {store} leadId={draft.leadId} onrelate={relate} />
+		<ChapterList
+			{store}
+			leadId={draft.leadId}
+			onrelate={relate}
+			onedit={(fact) => editFact.open(fact)}
+		/>
 	</div>
 </main>
+
+<EditFact bind:this={editFact} {store} />
 
 <style>
 	.layout {

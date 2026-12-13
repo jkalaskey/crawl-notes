@@ -29,7 +29,7 @@
 		typeBeforeFact?: { typeId: string; subtypeId?: string | null } | null; // the subject's type until this fact
 	};
 
-	let { store, draft, place, keepKindId = null, typeBeforeFact }: Props = $props();
+	let { store, draft = $bindable(), place, keepKindId = null, typeBeforeFact }: Props = $props();
 
 	const uid = $props.id(); // unique, so two sets of fields can share a page
 	let root: HTMLDivElement;

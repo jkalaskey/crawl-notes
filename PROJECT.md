@@ -211,6 +211,15 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 - A New subject screen for adding entities without logging a fact: name (with a warning when the name is already used or close to one), type, an optional sub-type (shown only for a type that has them), and a private label and notes. A new subject is revealed in the chapter at the top of the screen. A "This chapter" list shows the subjects that first appear in that chapter, newest first, each with a way to log a fact about it.
 - Optional later: a quick-entry shorthand bar (`@Carl stat Strength 10`).
 
+## Cleanup tools
+
+Each part is built front end only first, and connected to Supabase once Justin approves it:
+
+1. **Search, subject pages, and editing.** Search finds subjects (by name, type, private label, or notes) and facts. A subject's page shows its details and every fact that involves it, in story order. Facts can be edited from there, from Search, and from "This chapter" on the entry form. The Edit fact dialog can also move a fact to another chapter, mark it as replacing an older one (supersede), or delete it. A subject that isn't in any fact can be deleted.
+2. **Books and chapters:** release a book, and insert, rename, and reorder chapters.
+3. **Merging** subjects, and renaming and merging taxonomy terms.
+4. **Needs attention** (`fact_issues`), and viewing and restoring history.
+
 Reference mockup (desktop): the design canvas "DCC companion — fact entry tool." It's a starting point, not a spec: it predates the schema (its draft/verified states don't exist, and it has no template preview or grouped facts), and it uses real character names that must not carry into the code. Screenshots of the approved UI go in `/design`.
 
 ## Phase plan

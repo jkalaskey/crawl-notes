@@ -1,7 +1,7 @@
 <!--
 	"This chapter": every fact logged in the current chapter, in order.
 	Grouped facts sit under their lead fact. "+ Related fact" starts a new
-	fact grouped under that one.
+	fact grouped under that one. "Edit" opens the Edit fact dialog.
 -->
 <script lang="ts">
 	import type { EntryStore } from './store.svelte';
@@ -11,9 +11,10 @@
 		store: EntryStore;
 		leadId: string | null;
 		onrelate: (fact: Fact) => void;
+		onedit: (fact: Fact) => void;
 	};
 
-	let { store, leadId, onrelate }: Props = $props();
+	let { store, leadId, onrelate, onedit }: Props = $props();
 
 	const inChapter = $derived(
 		store.facts
@@ -31,7 +32,13 @@
 	{@const subject = store.entity(fact.entityId)}
 	{@const similar = store.similarFact(fact)}
 	{@const sync = store.syncState(fact.id)}
-	<article class="fact" class:flagged={!!similar} class:grouped class:active={fact.id === leadId}>
+	<article
+		class="fact"
+		id={`fact-${fact.id}`}
+		class:flagged={!!similar}
+		class:grouped
+		class:active={fact.id === leadId}
+	>
 		<div class="meta">
 			<span class="chip">{store.kind(fact.kindId)?.name}</span>
 			<span class="subject">{subject?.name}</span>
@@ -64,11 +71,25 @@
 				<p>{store.factSentence(similar)}</p>
 			</details>
 		{/if}
-		{#if !grouped}
-			<button type="button" class="button quiet relate" onclick={() => onrelate(fact)}>
-				+ Related fact
-			</button>
-		{/if}
+		<div class="actions">
+			{#if !grouped}
+				<button type="button" class="button quiet" onclick={() => onrelate(fact)}>
+					+ Related fact
+				</button>
+			{/if}
+			<!-- One the database refused to add isn't there to edit yet. -->
+			{#if !store.neverSaved(fact.id)}
+				<button
+					type="button"
+					class="button quiet"
+					data-edit
+					aria-label={`Edit fact: ${store.factSentence(fact)}`}
+					onclick={() => onedit(fact)}
+				>
+					Edit
+				</button>
+			{/if}
+		</div>
 	</article>
 {/snippet}
 
@@ -221,9 +242,14 @@
 		text-decoration: underline;
 	}
 
-	.relate {
-		align-self: flex-start;
+	/* Lines the buttons' text up with the card's, without making it taller. */
+	.actions {
+		display: flex;
 		margin: 0 0 -8px -12px;
+	}
+
+	.actions .button {
+		padding: 0 12px;
 		font-size: var(--text-sm);
 	}
 </style>

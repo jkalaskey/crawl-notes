@@ -21,8 +21,6 @@
 
 	let { store, leadId = $bindable(), leadText }: Props = $props();
 
-	// What's typed. It lives in the store, so it outlasts this page.
-	const draft = $derived(store.factDraft);
 	let fields: FactFields;
 	let savedMessage = $state('');
 
@@ -74,7 +72,13 @@
 			</div>
 		{/if}
 
-		<FactFields {store} {draft} bind:this={fields} />
+		<!-- What's typed lives in the store, so it outlasts this page. The two
+		     functions read it and replace it. -->
+		<FactFields
+			{store}
+			bind:draft={() => store.factDraft, (draft) => (store.factDraft = draft)}
+			bind:this={fields}
+		/>
 
 		<div class="save-bar" bind:clientHeight={saveBarHeight}>
 			<p class="visually-hidden" role="status">{savedMessage}</p>

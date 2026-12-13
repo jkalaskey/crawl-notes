@@ -1,5 +1,5 @@
 // Everything the authoring screens ask of Supabase: one function that loads
-// the data, and one that sends a save. Nothing else in the entry form talks
+// the data, and one that sends a save. Nothing else in these screens talks
 // to the database.
 
 import { isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
@@ -114,9 +114,10 @@ export async function loadSnapshot(supabase: Supabase): Promise<Snapshot> {
 				.from('entities')
 				.select(
 					`id, internal_name, notes, created_at,
-					 entity_names(name, is_display_name, revealed_at_chapter_id),
-					 entity_type_reveals(entity_type_id, entity_subtype_id, revealed_at_chapter_id)`
+					 entity_names(id, name, name_type_id, is_display_name, revealed_at_chapter_id, fact_id),
+					 entity_type_reveals(entity_type_id, entity_subtype_id, revealed_at_chapter_id, fact_id)`
 				)
+				.order('created_at', { referencedTable: 'entity_names' })
 				.is('merged_into_entity_id', null)
 				.order('created_at')
 				.order('id')
@@ -127,8 +128,8 @@ export async function loadSnapshot(supabase: Supabase): Promise<Snapshot> {
 				.from('facts')
 				.select(
 					`id, entity_id, kind_id, related_entity_id, relationship_type_id, body, value_number,
-					 value_text, quantity, revealed_at_chapter_id, sequence, parent_fact_id, created_at,
-					 fact_tags(tag_id)`
+					 value_text, quantity, revealed_at_chapter_id, sequence, parent_fact_id,
+					 supersedes_fact_id, created_at, fact_tags(tag_id)`
 				)
 				.order('created_at')
 				.order('id')
@@ -197,6 +198,26 @@ export async function loadSnapshot(supabase: Supabase): Promise<Snapshot> {
 		})),
 		tags: tags.map((t) => ({ id: t.id, name: t.name, uses: tagUses.get(t.id) ?? 0 })),
 		entities: entities.map((e) => toEntity(e, position)),
+		names: entities.flatMap((e) =>
+			e.entity_names.map((n) => ({
+				id: n.id,
+				entityId: e.id,
+				name: n.name,
+				nameTypeId: n.name_type_id,
+				chapterId: n.revealed_at_chapter_id,
+				isDisplay: n.is_display_name,
+				factId: n.fact_id
+			}))
+		),
+		typeReveals: entities.flatMap((e) =>
+			e.entity_type_reveals.map((t) => ({
+				entityId: e.id,
+				typeId: t.entity_type_id,
+				subtypeId: t.entity_subtype_id,
+				chapterId: t.revealed_at_chapter_id,
+				factId: t.fact_id
+			}))
+		),
 		facts: facts.map((f) => ({
 			id: f.id,
 			chapterId: f.revealed_at_chapter_id,
@@ -210,7 +231,8 @@ export async function loadSnapshot(supabase: Supabase): Promise<Snapshot> {
 			valueText: f.value_text,
 			quantity: f.quantity,
 			tagIds: f.fact_tags.map((row) => row.tag_id),
-			parentFactId: f.parent_fact_id
+			parentFactId: f.parent_fact_id,
+			supersedesFactId: f.supersedes_fact_id
 		})),
 		useOrder: useOrder(entities, facts),
 		currentChapterId: settings.data?.current_chapter_id ?? null

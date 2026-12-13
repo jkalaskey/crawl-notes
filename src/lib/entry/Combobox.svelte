@@ -59,11 +59,18 @@
 	let active = $state(0);
 	let root: HTMLDivElement;
 	let listEl = $state<HTMLUListElement>();
+	let popup = $state<HTMLDivElement>();
 
 	const listId = $derived(`${id}-list`);
 	// Keep the highlighted option inside the list when the list changes.
 	const activeIndex = $derived(Math.min(active, options.length - 1));
 	const showList = $derived(open && (options.length > 0 || !!heading));
+
+	// A dialog cuts off what hangs below its edge, so there the list scrolls
+	// into view when it opens.
+	$effect(() => {
+		if (popup?.closest('dialog')) popup.scrollIntoView({ block: 'nearest' });
+	});
 
 	function pick(option: Option) {
 		const keepOpen = onpick(option);
@@ -144,7 +151,7 @@
 	</div>
 
 	{#if showList}
-		<div class="popup">
+		<div class="popup" bind:this={popup}>
 			{#if heading}<p class="heading">{heading}</p>{/if}
 			<ul bind:this={listEl} id={listId} role="listbox" aria-label={heading ?? label}>
 				{#each options as option, i (option.id)}

@@ -1,5 +1,5 @@
-// Placeholder data for the tests and the cleanup prototype. The real screens
-// never use it: their data comes from Supabase (remote.ts).
+// Placeholder data for the tests. The real screens never use it: their data
+// comes from Supabase (remote.ts).
 //
 // Books, chapters, entities and facts are fictional placeholders (CLAUDE.md,
 // hard rule 2). Entity types, Kinds and relationship types copy the starting
@@ -257,6 +257,7 @@ function fact(f: Partial<Fact> & Pick<Fact, 'id' | 'entityId' | 'kindId' | 'sequ
 		quantity: null,
 		tagIds: [],
 		parentFactId: null,
+		supersedesFactId: null,
 		...f
 	};
 }
@@ -332,6 +333,23 @@ export function snapshot(): Snapshot {
 		kinds,
 		tags,
 		entities: entities.map((e) => ({ ...e, typeChapterId: e.firstChapterId })),
+		// Each subject's first name and type. None has any others yet.
+		names: entities.map((e) => ({
+			id: e.id,
+			entityId: e.id,
+			name: e.name,
+			nameTypeId: 'n1',
+			chapterId: e.firstChapterId!,
+			isDisplay: true,
+			factId: null
+		})),
+		typeReveals: entities.map((e) => ({
+			entityId: e.id,
+			typeId: e.typeId,
+			subtypeId: e.subtypeId ?? null,
+			chapterId: e.firstChapterId!,
+			factId: null
+		})),
 		facts,
 		useOrder: entities.map((e) => e.id),
 		currentChapterId: 'b1-c4'

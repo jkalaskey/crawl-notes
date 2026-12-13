@@ -1,7 +1,8 @@
 // The save queue: how nothing gets lost when a save fails (hard rule 8).
 //
 // Everything the forms save becomes a "job": the name of a database function
-// and its inputs (see supabase/migrations/…_save_functions.sql). A job is
+// and its inputs (see supabase/migrations/, …_save_functions.sql
+// and …_edit_functions.sql). A job is
 // written to this device first, then sent. It's only removed from the device
 // once the database says it has it. So closing the tab, losing signal, or a
 // server error never loses anything: whatever is left is sent next time.
@@ -16,7 +17,7 @@ import type { Database } from '#lib/database.types.ts';
 
 type Functions = Database['public']['Functions'];
 
-// The database functions the forms can call.
+// The database functions the screens can call.
 export type SaveName =
 	| 'add_chapter'
 	| 'remove_chapter'
@@ -28,7 +29,11 @@ export type SaveName =
 	| 'add_kind'
 	| 'set_kind_for_type'
 	| 'save_entity'
-	| 'save_fact';
+	| 'save_fact'
+	| 'update_entity'
+	| 'update_fact'
+	| 'delete_entity'
+	| 'delete_fact';
 
 export type SaveArgs<F extends SaveName> = Functions[F]['Args'];
 

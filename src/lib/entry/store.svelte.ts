@@ -27,8 +27,10 @@ import type {
 	NewFact,
 	RelationshipType,
 	Snapshot,
+	SubjectName,
 	SyncState,
 	Tag,
+	TypeReveal,
 	ValueType
 } from './types';
 
@@ -62,6 +64,39 @@ export const emptyFactDraft = () => ({
 
 export type FactDraft = ReturnType<typeof emptyFactDraft>;
 
+// A fact's fields as the inputs of save_fact and update_fact. "undefined"
+// leaves an input out, so the database stores it as empty.
+export const factArgs = (fact: NewFact) => ({
+	p_entity_id: fact.entityId,
+	p_kind_id: fact.kindId,
+	p_related_entity_id: fact.relatedEntityId ?? undefined,
+	p_relationship_type_id: fact.relationshipTypeId ?? undefined,
+	p_body: fact.body ?? undefined,
+	p_value_number: fact.valueNumber ?? undefined,
+	p_value_text: fact.valueText ?? undefined,
+	p_quantity: fact.quantity ?? undefined,
+	p_parent_fact_id: fact.parentFactId ?? undefined,
+	p_tag_ids: fact.tagIds,
+	p_new_type_id: fact.newTypeId ?? undefined,
+	p_new_subtype_id: fact.newSubtypeId ?? undefined,
+	p_new_name: fact.newName ?? undefined,
+	p_new_name_type_id: fact.newNameTypeId ?? undefined
+});
+
+// And back again, for showing a save before the database has it.
+const factFields = (args: SaveArgs<'save_fact' | 'update_fact'>) => ({
+	entityId: args.p_entity_id,
+	kindId: args.p_kind_id,
+	relatedEntityId: args.p_related_entity_id ?? null,
+	relationshipTypeId: args.p_relationship_type_id ?? null,
+	body: args.p_body ?? null,
+	valueNumber: args.p_value_number ?? null,
+	valueText: args.p_value_text ?? null,
+	quantity: args.p_quantity ?? null,
+	tagIds: args.p_tag_ids ?? [],
+	parentFactId: args.p_parent_fact_id ?? null
+});
+
 const emptySubjectDraft = () => ({
 	name: '',
 	typeId: '',
@@ -85,6 +120,8 @@ export class EntryStore {
 	nameTypes = $state<NameType[]>([]);
 	relationshipTypes = $state<RelationshipType[]>([]);
 	entities = $state<Entity[]>([]);
+	names = $state<SubjectName[]>([]);
+	typeReveals = $state<TypeReveal[]>([]);
 	kinds = $state<Kind[]>([]);
 	tags = $state<Tag[]>([]);
 	facts = $state<Fact[]>([]);
@@ -237,6 +274,8 @@ export class EntryStore {
 		this.kinds = data.kinds;
 		this.tags = data.tags;
 		this.entities = data.entities.map((e) => ({ ...e, isNew: this.newEntityIds.has(e.id) }));
+		this.names = data.names;
+		this.typeReveals = data.typeReveals;
 		this.facts = data.facts;
 		this.lastUsed = {};
 		for (const id of data.useOrder) this.markUsed(id);
@@ -254,7 +293,7 @@ export class EntryStore {
 	}
 
 	// Clears anything in the fact draft that no longer exists.
-	private tidyDraft() {
+	protected tidyDraft() {
 		const draft = this.factDraft;
 		if (!this.facts.some((f) => f.id === draft.leadId)) draft.leadId = null;
 		if (!this.entity(draft.subjectId)) draft.subjectId = null;
@@ -265,7 +304,7 @@ export class EntryStore {
 
 	// --- Saving ---
 
-	private run<F extends SaveName>(fn: F, args: SaveArgs<F>) {
+	protected run<F extends SaveName>(fn: F, args: SaveArgs<F>) {
 		const job = this.queue.add(fn, args);
 		this.replay.push(job);
 		this.apply(job);
@@ -369,6 +408,22 @@ export class EntryStore {
 					internalName: args.p_internal_name,
 					notes: args.p_notes
 				});
+				this.names.push({
+					id: args.p_id, // the database uses the subject's ID for its first name too
+					entityId: args.p_id,
+					name: args.p_name,
+					nameTypeId: this.nameTypes.find((t) => t.isMainName)?.id ?? '',
+					chapterId: args.p_chapter_id,
+					isDisplay: true,
+					factId: null
+				});
+				this.typeReveals.push({
+					entityId: args.p_id,
+					typeId: args.p_entity_type_id,
+					subtypeId: args.p_entity_subtype_id ?? null,
+					chapterId: args.p_chapter_id,
+					factId: null
+				});
 				this.markUsed(args.p_id);
 				break;
 			}
@@ -376,49 +431,164 @@ export class EntryStore {
 			case 'save_fact': {
 				const args = job.args;
 				if (has(this.facts, args.p_id)) break;
-				const inChapter = this.facts.filter((f) => f.chapterId === args.p_chapter_id);
 				const fact: Fact = {
 					id: args.p_id,
 					chapterId: args.p_chapter_id,
-					sequence: Math.max(0, ...inChapter.map((f) => f.sequence)) + 1,
-					entityId: args.p_entity_id,
-					kindId: args.p_kind_id,
-					relatedEntityId: args.p_related_entity_id ?? null,
-					relationshipTypeId: args.p_relationship_type_id ?? null,
-					body: args.p_body ?? null,
-					valueNumber: args.p_value_number ?? null,
-					valueText: args.p_value_text ?? null,
-					quantity: args.p_quantity ?? null,
-					tagIds: args.p_tag_ids ?? [],
-					parentFactId: args.p_parent_fact_id ?? null
+					sequence: this.nextSequence(args.p_chapter_id),
+					...factFields(args),
+					supersedesFactId: null
 				};
 				this.facts.push(fact);
 				// The subject goes last, so it ends up ahead of the About.
 				if (fact.relatedEntityId) this.markUsed(fact.relatedEntityId);
 				this.markUsed(fact.entityId);
-				for (const tag of this.tags) if (fact.tagIds.includes(tag.id)) tag.uses++;
-
-				// A Subject type change gives the subject its new type, unless a
-				// later chapter has already changed it again.
-				const subject = this.entity(fact.entityId);
-				if (
-					args.p_new_type_id &&
-					subject &&
-					this.position(fact.chapterId) >= this.position(subject.typeChapterId)
-				) {
-					subject.typeId = args.p_new_type_id;
-					subject.subtypeId = args.p_new_subtype_id ?? null;
-					subject.typeChapterId = fact.chapterId;
-				}
+				this.countTags(fact.tagIds, 1);
+				this.recordName(fact, args.p_new_name, args.p_new_name_type_id);
+				this.recordType(fact, args.p_new_type_id, args.p_new_subtype_id);
+				this.refreshSubject(fact.entityId);
 				break;
 			}
+
+			case 'update_fact': {
+				const args = job.args;
+				const fact = this.fact(args.p_id);
+				if (!fact) break;
+				const subjectBefore = fact.entityId;
+				// In another chapter it goes to the end, and its group follows.
+				if (args.p_chapter_id !== fact.chapterId) {
+					for (const moved of [fact, ...this.groupOf(fact.id)]) {
+						moved.sequence = this.nextSequence(args.p_chapter_id);
+						moved.chapterId = args.p_chapter_id;
+					}
+				}
+				this.countTags(fact.tagIds, -1);
+				Object.assign(fact, factFields(args), {
+					supersedesFactId: args.p_supersedes_fact_id ?? null
+				});
+				this.countTags(fact.tagIds, 1);
+				this.recordName(fact, args.p_new_name, args.p_new_name_type_id);
+				this.recordType(fact, args.p_new_type_id, args.p_new_subtype_id);
+				this.refreshSubject(subjectBefore);
+				this.refreshSubject(fact.entityId);
+				break;
+			}
+
+			case 'delete_fact': {
+				const fact = this.fact(job.args.p_id);
+				if (!fact) break;
+				this.recordName(fact, undefined, undefined);
+				this.recordType(fact, undefined, undefined);
+				this.countTags(fact.tagIds, -1);
+				this.facts = this.facts.filter((f) => f.id !== fact.id);
+				this.refreshSubject(fact.entityId);
+				break;
+			}
+
+			case 'update_entity': {
+				const args = job.args;
+				const entity = this.entity(args.p_id);
+				if (!entity) break;
+				entity.internalName = args.p_internal_name;
+				entity.notes = args.p_notes;
+				for (const n of this.namesOf(entity.id)) {
+					n.isDisplay = n.id === args.p_display_name_id;
+					if (n.id === args.p_name_id) {
+						Object.assign(n, { name: args.p_name, chapterId: args.p_chapter_id });
+					}
+				}
+				const firstType = this.typesOf(entity.id).find((t) => !t.factId);
+				if (args.p_entity_type_id && firstType) {
+					Object.assign(firstType, {
+						typeId: args.p_entity_type_id,
+						subtypeId: args.p_entity_subtype_id ?? null,
+						chapterId: args.p_chapter_id
+					});
+				}
+				this.refreshSubject(entity.id);
+				break;
+			}
+
+			case 'delete_entity': {
+				const id = job.args.p_id;
+				this.entities = this.entities.filter((e) => e.id !== id);
+				this.names = this.names.filter((n) => n.entityId !== id);
+				this.typeReveals = this.typeReveals.filter((t) => t.entityId !== id);
+				break;
+			}
+		}
+	}
+
+	// --- Parts of apply(): the same steps the database functions take ---
+
+	// The place after a chapter's last fact.
+	private nextSequence(chapterId: string) {
+		const inChapter = this.facts.filter((f) => f.chapterId === chapterId);
+		return Math.max(0, ...inChapter.map((f) => f.sequence)) + 1;
+	}
+
+	private countTags(tagIds: string[], by: number) {
+		for (const tag of this.tags) if (tagIds.includes(tag.id)) tag.uses += by;
+	}
+
+	// The name a "New name" fact records follows the fact: added, corrected,
+	// moved, or (with no name) removed.
+	private recordName(fact: Fact, name?: string, nameTypeId?: string) {
+		const current = this.names.find((n) => n.factId === fact.id);
+		if (!name) {
+			if (current) this.names = this.names.filter((n) => n !== current);
+			return;
+		}
+		const isDisplay = !!current?.isDisplay && current.entityId === fact.entityId;
+		const values = { entityId: fact.entityId, name, nameTypeId: nameTypeId ?? '', isDisplay };
+		if (current) Object.assign(current, values, { chapterId: fact.chapterId });
+		else this.names.push({ id: fact.id, factId: fact.id, chapterId: fact.chapterId, ...values });
+	}
+
+	// The same for the type a "Subject type change" fact records. A subject has
+	// one type per chapter, so the fact's takes the place of any other there.
+	private recordType(fact: Fact, typeId?: string, subtypeId?: string) {
+		const here = (t: TypeReveal) => t.entityId === fact.entityId && t.chapterId === fact.chapterId;
+		const current = this.typeReveals.find((t) => t.factId === fact.id);
+		if (current && !(typeId && here(current))) {
+			if (this.isOnlyFirstType(current)) current.factId = null;
+			else this.typeReveals = this.typeReveals.filter((t) => t !== current);
+		}
+		if (!typeId) return;
+		const values = { typeId, subtypeId: subtypeId ?? null, factId: fact.id };
+		const there = this.typeReveals.find(here);
+		if (there) Object.assign(there, values);
+		else {
+			this.typeReveals.push({ entityId: fact.entityId, chapterId: fact.chapterId, ...values });
+		}
+	}
+
+	// Whether a type change took the place of its subject's first type. That
+	// type stays when its fact goes, so a subject is never left without one.
+	protected isOnlyFirstType(type: TypeReveal) {
+		return !this.typesOf(type.entityId).some(
+			(t) => t !== type && (!t.factId || this.inStoryOrder(t, type) < 0)
+		);
+	}
+
+	// Works out what the lists show for a subject from its names and types.
+	private refreshSubject(id: string) {
+		const entity = this.entity(id);
+		if (!entity) return;
+		const names = this.namesOf(id);
+		const type = this.typesOf(id).at(-1);
+		entity.name = (names.find((n) => n.isDisplay) ?? names.at(-1))?.name ?? entity.name;
+		entity.firstChapterId = names[0]?.chapterId ?? entity.firstChapterId;
+		if (type) {
+			entity.typeId = type.typeId;
+			entity.subtypeId = type.subtypeId;
+			entity.typeChapterId = type.chapterId;
 		}
 	}
 
 	// The database kept something other than what was sent: the other device had
 	// already added it (then `id` is that one), or it couldn't be undone (then
 	// `id` is empty). Switch to what's really there, then reload to match.
-	private settleMismatch(oldId: string, id: string | null) {
+	protected settleMismatch(oldId: string, id: string | null) {
 		if (id) {
 			Object.assign(this.factDraft, swapId(this.factDraft, oldId, id));
 			Object.assign(this.subjectDraft, swapId(this.subjectDraft, oldId, id));
@@ -456,6 +626,14 @@ export class EntryStore {
 		return this.queue.jobs.filter((job) => job.fn !== 'set_current_chapter').length;
 	}
 
+	// Whether the database refused to add a fact or subject at all. There's
+	// nothing there to edit until it's retried or discarded.
+	neverSaved(id: string) {
+		return this.refusedJobs.some(
+			(job) => (job.fn === 'save_fact' || job.fn === 'save_entity') && job.args.p_id === id
+		);
+	}
+
 	// Where a fact is on its way to the database.
 	syncState(id: string): SyncState {
 		const job = this.queue.jobs.find((j) => j.args.p_id === id);
@@ -474,6 +652,14 @@ export class EntryStore {
 			}
 			case 'save_entity':
 				return `Subject: ${job.args.p_name}`;
+			case 'update_fact':
+				return `Edited fact about ${this.entity(job.args.p_entity_id)?.name ?? 'an unknown subject'}: ${job.args.p_body ?? this.kind(job.args.p_kind_id)?.name ?? ''}`;
+			case 'update_entity':
+				return `Edited subject: ${job.args.p_name}`;
+			case 'delete_fact':
+				return 'Deleting a fact';
+			case 'delete_entity':
+				return 'Deleting a subject';
 			case 'add_chapter':
 				return `Chapter: ${job.args.p_label}`;
 			case 'add_entity_type':
@@ -613,6 +799,32 @@ export class EntryStore {
 		const id = newId();
 		this.run('add_chapter', { p_id: id, p_book_id: bookId, p_label: label.trim() });
 		return this.chapters.find((c) => c.id === id)!;
+	}
+
+	// --- A subject's names and types, and a fact's group ---
+
+	protected inStoryOrder = (a: { chapterId: string }, b: { chapterId: string }) =>
+		this.position(a.chapterId) - this.position(b.chapterId);
+
+	/** A subject's names, oldest first. */
+	namesOf(entityId: string) {
+		return this.names.filter((n) => n.entityId === entityId).sort(this.inStoryOrder);
+	}
+
+	/** A subject's types, oldest first. */
+	typesOf(entityId: string) {
+		return this.typeReveals.filter((t) => t.entityId === entityId).sort(this.inStoryOrder);
+	}
+
+	fact(id: string | null) {
+		return this.facts.find((f) => f.id === id) ?? null;
+	}
+
+	/** The facts grouped under a lead fact. */
+	groupOf(factId: string) {
+		return this.facts
+			.filter((f) => f.parentFactId === factId)
+			.sort((a, b) => a.sequence - b.sequence);
 	}
 
 	// --- Types, sub-types, and name types ---
@@ -830,26 +1042,13 @@ export class EntryStore {
 		const lead = this.facts.find((f) => f.id === input.parentFactId);
 		this.run('save_fact', {
 			p_id: newId(),
-			p_entity_id: input.entityId,
-			p_kind_id: input.kindId,
 			p_chapter_id: lead?.chapterId ?? this.chapterId,
-			p_related_entity_id: input.relatedEntityId ?? undefined,
-			p_relationship_type_id: input.relationshipTypeId ?? undefined,
-			p_body: input.body ?? undefined,
-			p_value_number: input.valueNumber ?? undefined,
-			p_value_text: input.valueText ?? undefined,
-			p_quantity: input.quantity ?? undefined,
-			p_parent_fact_id: input.parentFactId ?? undefined,
-			p_tag_ids: input.tagIds,
-			p_new_type_id: input.newTypeId ?? undefined,
-			p_new_subtype_id: input.newSubtypeId ?? undefined,
-			p_new_name: input.newName ?? undefined,
-			p_new_name_type_id: input.newNameTypeId ?? undefined
+			...factArgs(input)
 		});
 	}
 }
 
-// Both authoring screens share one store, handed down by their layout.
+// All the authoring screens share one store, handed down by their layout.
 const KEY = Symbol('entry-store');
 export const setEntryStore = (store: EntryStore) => setContext(KEY, store);
 export const getEntryStore = () => getContext<EntryStore>(KEY);

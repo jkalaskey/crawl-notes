@@ -69,7 +69,9 @@
 					<h1>{entity.name}</h1>
 					<span class="chip">{store.typeLabel(entity)}</span>
 				</div>
-				<button type="button" class="button" onclick={() => editSubject?.open()}>Edit</button>
+				{#if !store.neverSaved(entity.id)}
+					<button type="button" class="button" onclick={() => editSubject?.open()}>Edit</button>
+				{/if}
 			</div>
 
 			<dl>

@@ -1,34 +1,56 @@
 import { describe, expect, it } from 'vitest';
-import { SaveQueue, type DeviceStorage } from '#lib/entry/queue.svelte.ts';
-import type { NewFact } from '#lib/entry/types.ts';
+import { SaveQueue, type DeviceStorage, type Job, type Outcome } from '#lib/entry/queue.svelte.ts';
+import type { FactEdit, Snapshot } from '#lib/entry/types.ts';
 import { cleanupSnapshot } from './fixtures';
 import { CleanupStore } from './store.svelte';
 
-const storage: DeviceStorage = {
-	length: 0,
-	key: () => null,
-	getItem: () => null,
-	setItem: () => {},
-	removeItem: () => {}
+// A stand-in for the browser's localStorage.
+function fakeStorage(): DeviceStorage {
+	const items = new Map<string, string>();
+	return {
+		get length() {
+			return items.size;
+		},
+		key: (i) => [...items.keys()][i] ?? null,
+		getItem: (key) => items.get(key) ?? null,
+		setItem: (key, value) => void items.set(key, value),
+		removeItem: (key) => void items.delete(key)
+	};
+}
+
+const saved = (job: Job): Outcome => ({ status: 'saved', id: job.args.p_id });
+const offline = (): Outcome => ({ status: 'offline' });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+type Setup = {
+	answer?: (job: Job) => Outcome;
+	storage?: DeviceStorage;
+	load?: () => Promise<Snapshot>;
 };
 
-async function open() {
-	const { data, names, typeReveals } = cleanupSnapshot();
+/** A store loaded with the placeholder data. `sent` lists what reached its "database". */
+async function open({ answer = saved, storage = fakeStorage(), load }: Setup = {}) {
+	const sent: Job[] = [];
 	const store = new CleanupStore({
-		queue: new SaveQueue(async (job) => ({ status: 'saved', id: job.args.p_id }), storage, 'test'),
-		load: async () => data,
+		queue: new SaveQueue(
+			async (job) => {
+				sent.push(job);
+				return answer(job);
+			},
+			storage,
+			'test-user'
+		),
+		load: load ?? (async () => cleanupSnapshot()),
 		storage,
-		owner: 'test'
+		owner: 'test-user'
 	});
 	await store.refresh();
-	store.names = names;
-	store.typeReveals = typeReveals;
-	return store;
+	return Object.assign(store, { sent });
 }
 
 /** A saved fact, in the shape updateFact() takes, with some changes. */
-function edited(store: CleanupStore, id: string, changes: Partial<NewFact> = {}): NewFact {
-	const { id: _, chapterId: __, sequence: ___, ...fields } = store.fact(id)!;
+function edited(store: CleanupStore, id: string, changes: Partial<FactEdit> = {}): FactEdit {
+	const { id: _, sequence: __, ...fields } = store.fact(id)!;
 	const draft = store.draftFrom(store.fact(id)!);
 	return {
 		...fields,
@@ -40,17 +62,47 @@ function edited(store: CleanupStore, id: string, changes: Partial<NewFact> = {})
 	};
 }
 
+const subjectEdit = {
+	name: '[Boss A]',
+	displayNameId: 'e3',
+	chapterId: 'b1-c3',
+	typeId: 't-Boss',
+	subtypeId: null,
+	internalName: '',
+	notes: ''
+};
+
 describe('editing a fact', () => {
+	it('sends everything the form holds', async () => {
+		const store = await open();
+		store.updateFact('f3', edited(store, 'f3', { body: '[Better]', supersedesFactId: 'f2' }));
+		expect(store.sent).toMatchObject([
+			{
+				fn: 'update_fact',
+				args: {
+					p_id: 'f3',
+					p_entity_id: 'e2',
+					p_kind_id: 'k-Trait',
+					p_chapter_id: 'b1-c4',
+					p_body: '[Better]',
+					p_supersedes_fact_id: 'f2',
+					p_tag_ids: []
+				}
+			}
+		]);
+		expect(store.fact('f3')).toMatchObject({ body: '[Better]', supersedesFactId: 'f2' });
+	});
+
 	it('moves a lead fact’s group along, after what’s already in the chapter', async () => {
 		const store = await open();
-		store.updateFact('f4', edited(store, 'f4'), 'b1-c6');
+		store.updateFact('f4', edited(store, 'f4', { chapterId: 'b1-c6' }));
 		expect(store.fact('f4')).toMatchObject({ chapterId: 'b1-c6', sequence: 3 });
 		expect(store.fact('f5')).toMatchObject({ chapterId: 'b1-c6', sequence: 4 });
 	});
 
 	it('corrects the name a New name fact recorded', async () => {
 		const store = await open();
-		store.updateFact('x7', edited(store, 'x7', { newName: '[Nickname B]' }), 'b1-c7');
+		store.updateFact('x7', edited(store, 'x7', { newName: '[Nickname B]', chapterId: 'b1-c7' }));
 		expect(store.namesOf('e1').map((n) => [n.name, n.chapterId])).toEqual([
 			['Test Character', 'b1-c1'],
 			['[Nickname B]', 'b1-c7']
@@ -60,8 +112,74 @@ describe('editing a fact', () => {
 	it('drops the name when the fact’s Kind no longer adds one', async () => {
 		const store = await open();
 		const changes = { kindId: 'k-Trait', newName: null, newNameTypeId: null };
-		store.updateFact('x7', edited(store, 'x7', changes), 'b1-c6');
+		store.updateFact('x7', edited(store, 'x7', changes));
 		expect(store.namesOf('e1')).toHaveLength(1);
+	});
+
+	it('moves the type with a Subject type change fact', async () => {
+		const store = await open();
+		store.updateFact('x8', edited(store, 'x8', { entityId: 'e1' }));
+		expect(store.entity('e1')).toMatchObject({ subtypeId: 's2', typeChapterId: 'b1-c9' });
+		expect(store.entity('e2')).toMatchObject({ subtypeId: null, typeChapterId: 'b1-c2' });
+	});
+
+	it('counts the tags again', async () => {
+		const store = await open();
+		const uses = (id: string) => store.tags.find((t) => t.id === id)!.uses;
+		const before = [uses('g1'), uses('g2')];
+		store.updateFact('f1', edited(store, 'f1', { tagIds: ['g2'] }));
+		expect([uses('g1'), uses('g2')]).toEqual([before[0] - 1, before[1] + 1]);
+	});
+
+	it('survives a reload while there’s no signal', async () => {
+		const storage = fakeStorage();
+		const before = await open({ answer: offline, storage });
+		before.updateFact('f3', edited(before, 'f3', { body: '[Better]', chapterId: 'b1-c5' }));
+		before.deleteFact('f2');
+		const after = await open({ answer: offline, storage });
+		expect(after.fact('f3')).toMatchObject({ body: '[Better]', chapterId: 'b1-c5' });
+		expect(after.fact('f2')).toBeNull();
+		expect(after.unsyncedCount).toBe(2);
+	});
+
+	it('replaces an earlier edit the database refused', async () => {
+		const store = await open({ answer: () => ({ status: 'refused', message: 'No' }) });
+		store.updateFact('f3', edited(store, 'f3', { body: '[First try]' }));
+		await settle();
+		expect(store.refusedJobs).toHaveLength(1);
+		store.updateFact('f3', edited(store, 'f3', { body: '[Second try]' }));
+		await settle();
+		expect(store.refusedJobs).toMatchObject([{ args: { p_body: '[Second try]' } }]);
+	});
+
+	it('follows a tag the other device had already added', async () => {
+		const store = await open({
+			answer: (job) => (job.fn === 'add_tag' ? { status: 'saved', id: 'g-other' } : saved(job))
+		});
+		store.factEdit.id = 'f3';
+		store.factEdit.draft.tagIds = [store.addTag('[Tag D]').id];
+		await settle();
+		expect(store.factEdit.draft.tagIds).toEqual(['g-other']);
+	});
+});
+
+describe('replacing an older fact', () => {
+	it('offers earlier facts about the same subject, the same Kind first', async () => {
+		const store = await open();
+		const place = store.fact('x10')!; // a Level, in book 2
+		const ids = store.replaceable('x10', 'e1', 'k-Level', place).map((f) => f.id);
+		expect(ids[0]).toBe('f-level');
+		expect(ids[1]).toBe('x9'); // then the newest
+		expect(ids).not.toContain('f3'); // about someone else
+		expect(ids).not.toContain('x10');
+	});
+
+	it('leaves out facts that something else already replaces', async () => {
+		const store = await open();
+		store.updateFact('x9', edited(store, 'x9', { supersedesFactId: 'f1' }));
+		const ids = (id: string) => store.replaceable(id, 'e1', null, store.fact(id)!).map((f) => f.id);
+		expect(ids('x10')).not.toContain('f1');
+		expect(ids('x9')).toContain('f1'); // its own pick stays offered
 	});
 });
 
@@ -71,32 +189,81 @@ describe('deleting a fact', () => {
 		expect(store.entity('e2')!.subtypeId).toBe('s2');
 		store.deleteFact('x8');
 		expect(store.entity('e2')!.subtypeId).toBeNull();
+		expect(store.sent).toMatchObject([{ fn: 'delete_fact', args: { p_id: 'x8' } }]);
 	});
 
-	it('leaves a lead fact alone while others are grouped under it', async () => {
+	it('keeps the type when the subject would be left without one', async () => {
 		const store = await open();
-		store.deleteFact('f4');
+		// Moved to where the subject first appears, it replaces the first type.
+		store.updateFact('x8', edited(store, 'x8', { chapterId: 'b1-c2' }));
+		expect(store.typesOf('e2')).toHaveLength(1);
+		expect(store.keepsType(store.fact('x8')!)).toBe(true);
+		store.deleteFact('x8');
+		expect(store.firstType('e2')).toMatchObject({ subtypeId: 's2', chapterId: 'b1-c2' });
+	});
+
+	it('leaves a fact alone while others depend on it', async () => {
+		const store = await open();
+		store.deleteFact('f4'); // a fact is grouped under it
+		store.updateFact('x9', edited(store, 'x9', { supersedesFactId: 'f1' }));
+		store.deleteFact('f1'); // a newer fact replaces it
 		expect(store.fact('f4')).not.toBeNull();
+		expect(store.fact('f1')).not.toBeNull();
+	});
+
+	it('stops the entry form from adding facts under it', async () => {
+		const store = await open();
+		store.factDraft.leadId = 'f3';
+		store.deleteFact('f3');
+		expect(store.factDraft.leadId).toBeNull();
 	});
 });
 
 describe('editing a subject', () => {
 	it('changes its first name, type, and chapter', async () => {
 		const store = await open();
-		store.updateSubject('e3', {
-			name: '[Boss A]',
-			displayNameId: 'name-e3',
-			chapterId: 'b1-c3',
-			typeId: 't-Boss',
-			subtypeId: null,
-			internalName: '',
-			notes: ''
-		});
+		store.updateSubject('e3', subjectEdit);
 		expect(store.entity('e3')).toMatchObject({
 			name: '[Boss A]',
 			typeId: 't-Boss',
 			firstChapterId: 'b1-c3'
 		});
+		expect(store.sent).toMatchObject([
+			{ fn: 'update_entity', args: { p_id: 'e3', p_name_id: 'e3', p_entity_type_id: 't-Boss' } }
+		]);
+	});
+
+	it('works on a subject that was only just added', async () => {
+		const store = await open();
+		const { id } = store.addEntity('[Boss B]', 't-Boss');
+		store.updateSubject(id, { ...subjectEdit, displayNameId: id });
+		expect(store.entity(id)).toMatchObject({ name: '[Boss A]', firstChapterId: 'b1-c3' });
+	});
+
+	it('shows the name picked for this tool', async () => {
+		const store = await open();
+		store.updateSubject('e1', {
+			...subjectEdit,
+			name: 'Test Character',
+			chapterId: 'b1-c1',
+			displayNameId: 'x7'
+		});
+		expect(store.entity('e1')!.name).toBe('[Nickname A]');
+	});
+});
+
+describe('deleting a subject', () => {
+	it('works only when no fact involves it', async () => {
+		const store = await open();
+		store.deleteSubject('e1'); // facts are about it
+		store.deleteSubject('e7'); // only pointed at
+		store.factDraft.subjectId = 'e4';
+		store.deleteSubject('e4');
+		expect(store.entity('e1')).not.toBeNull();
+		expect(store.entity('e7')).not.toBeNull();
+		expect(store.entity('e4')).toBeNull();
+		expect(store.namesOf('e4')).toEqual([]);
+		expect(store.factDraft.subjectId).toBeNull();
 	});
 });
 

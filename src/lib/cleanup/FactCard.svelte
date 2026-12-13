@@ -22,6 +22,8 @@
 	const subject = $derived(store.entity(fact.entityId));
 	const about = $derived(store.entity(fact.relatedEntityId));
 	const lead = $derived(store.fact(fact.parentFactId));
+	const older = $derived(store.fact(fact.supersedesFactId));
+	const newer = $derived(store.replacedBy(fact.id));
 </script>
 
 <article class="fact" id={`fact-${fact.id}`}>
@@ -49,6 +51,14 @@
 		{#if lead}
 			<p class="lead">Under: {store.factSentence(lead)}</p>
 		{/if}
+		{#if older}
+			<p class="lead">Replaces: {store.factSentence(older)}</p>
+		{/if}
+		{#if newer}
+			<p class="lead">
+				Replaced in {store.chapterName(newer.chapterId)}: {store.factSentence(newer)}
+			</p>
+		{/if}
 
 		{#if fact.tagIds.length}
 			<div class="meta">
@@ -59,14 +69,18 @@
 		{/if}
 	</div>
 
-	<button
-		type="button"
-		class="button quiet"
-		aria-label={`Edit fact: ${store.factSentence(fact)}`}
-		onclick={() => onedit(fact)}
-	>
-		Edit
-	</button>
+	<!-- One the database refused to add isn't there to edit yet. -->
+	{#if !store.neverSaved(fact.id)}
+		<button
+			type="button"
+			class="button quiet"
+			data-edit
+			aria-label={`Edit fact: ${store.factSentence(fact)}`}
+			onclick={() => onedit(fact)}
+		>
+			Edit
+		</button>
+	{/if}
 </article>
 
 <style>

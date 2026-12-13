@@ -1,6 +1,6 @@
 <!--
 	Edits or deletes a saved fact. Same fields as the entry form, plus its
-	chapter. A grouped fact shares its lead's chapter, so it has to leave the
+	chapter and the older fact it replaces, if any. A grouped fact shares its lead's chapter, so it has to leave the
 	group before it can move.
 
 	To open it: give it `bind:this={editFact}`, then call `editFact.open(fact)`.
@@ -9,10 +9,10 @@
 	import { tick } from 'svelte';
 	import ConfirmDialog from '#lib/entry/ConfirmDialog.svelte';
 	import FactFields from '#lib/entry/FactFields.svelte';
-	import { emptyFactDraft } from '#lib/entry/store.svelte.ts';
 	import type { Fact } from '#lib/entry/types.ts';
 	import ChapterSelect from './ChapterSelect.svelte';
 	import EditDialog from './EditDialog.svelte';
+	import ReplacesFact from './ReplacesFact.svelte';
 	import type { CleanupStore } from './store.svelte';
 
 	let { store }: { store: CleanupStore } = $props();
@@ -22,29 +22,33 @@
 	let confirmDelete = $state<ConfirmDialog>();
 	let fields = $state<FactFields>();
 
-	let factId = $state<string | null>(null);
-	let draft = $state(emptyFactDraft());
-	let chapterId = $state('');
+	// What's typed. It lives in the store (see factEdit there).
+	const edit = $derived(store.factEdit);
+	const draft = $derived(edit.draft);
 	let before = ''; // the form as it opened, to tell whether anything changed
 
-	const fact = $derived(store.fact(factId));
+	const fact = $derived(store.fact(edit.id));
 	const lead = $derived(store.fact(draft.leadId));
 	const group = $derived(fact ? store.groupOf(fact.id) : []);
+	const replacement = $derived(fact && store.replacedBy(fact.id));
 	const book = $derived(
-		store.books.find((b) => b.id === store.chapters.find((c) => c.id === chapterId)?.bookId)
+		store.books.find((b) => b.id === store.chapters.find((c) => c.id === edit.chapterId)?.bookId)
 	);
 	// Where the fact sits, for "Last logged". Moved, it goes to the chapter's end.
 	const place = $derived({
-		chapterId,
-		sequence: fact && chapterId === fact.chapterId ? fact.sequence : Infinity
+		chapterId: edit.chapterId,
+		sequence: fact && edit.chapterId === fact.chapterId ? fact.sequence : Infinity
 	});
 
-	const now = () => JSON.stringify([draft, chapterId]);
+	const now = () => JSON.stringify(edit);
 
 	export async function open(toEdit: Fact) {
-		factId = toEdit.id;
-		draft = store.draftFrom(toEdit);
-		chapterId = toEdit.chapterId;
+		Object.assign(store.factEdit, {
+			id: toEdit.id,
+			draft: store.draftFrom(toEdit),
+			chapterId: toEdit.chapterId,
+			supersedesId: toEdit.supersedesFactId
+		});
 		dialog.open();
 		await tick(); // let the fields show (they can tidy the draft)
 		before = now();
@@ -52,9 +56,14 @@
 
 	function save() {
 		const ready = fields?.check();
-		if (!ready || !factId) return false;
-		const id = factId;
-		store.updateFact(id, { ...ready.fact, parentFactId: draft.leadId }, chapterId);
+		if (!ready || !fact) return false;
+		const id = fact.id;
+		store.updateFact(id, {
+			...ready.fact,
+			parentFactId: draft.leadId,
+			chapterId: edit.chapterId,
+			supersedesFactId: edit.supersedesId
+		});
 		void showCard(id);
 		return true;
 	}
@@ -64,11 +73,11 @@
 		await tick();
 		const card = document.getElementById(`fact-${id}`);
 		card?.scrollIntoView({ block: 'nearest' });
-		card?.querySelector('button')?.focus({ preventScroll: true });
+		card?.querySelector<HTMLElement>('[data-edit]')?.focus({ preventScroll: true });
 	}
 
 	function remove() {
-		if (factId) store.deleteFact(factId);
+		if (fact) store.deleteFact(fact.id);
 		dialog.close();
 	}
 </script>
@@ -78,7 +87,7 @@
 	title="Edit fact"
 	changed={() => now() !== before}
 	onsave={save}
-	onclose={() => (factId = null)}
+	onclose={() => (store.factEdit.id = null)}
 >
 	{#if fact}
 		{#if lead}
@@ -96,11 +105,11 @@
 		<div class="field">
 			{#if lead}
 				<p class="label">Chapter</p>
-				<p>{store.chapterName(chapterId)}</p>
+				<p>{store.chapterName(edit.chapterId)}</p>
 			{:else}
 				<label class="label" for={`${uid}-chapter`}>Chapter</label>
-				<ChapterSelect {store} id={`${uid}-chapter`} bind:value={chapterId} />
-				{#if group.length && chapterId !== fact.chapterId}
+				<ChapterSelect {store} id={`${uid}-chapter`} bind:value={edit.chapterId} />
+				{#if group.length && edit.chapterId !== fact.chapterId}
 					<p class="warn">
 						{group.length === 1 ? 'The fact' : `The ${group.length} facts`} grouped under it will move
 						too.
@@ -115,11 +124,20 @@
 		<FactFields
 			bind:this={fields}
 			{store}
-			{draft}
+			bind:draft={edit.draft}
 			{place}
 			keepKindId={fact.kindId}
 			typeBeforeFact={store.typeBefore(draft.subjectId ?? fact.entityId, fact)}
 		/>
+
+		<ReplacesFact
+			{store}
+			id={`${uid}-replaces`}
+			bind:value={edit.supersedesId}
+			candidates={store.replaceable(fact.id, draft.subjectId, draft.kindId, place)}
+		/>
+	{:else if edit.id}
+		<p>This fact was deleted on another device.</p>
 	{/if}
 
 	{#snippet danger()}
@@ -138,6 +156,11 @@
 		<p>Delete them or take them out of the group first:</p>
 		{#each group as child (child.id)}<p>• {store.factSentence(child)}</p>{/each}
 	</ConfirmDialog>
+{:else if replacement}
+	<ConfirmDialog bind:this={confirmDelete} title="A newer fact replaces this one" stayLabel="OK">
+		<p>Edit that fact first, so it no longer replaces this one:</p>
+		<p>• {store.factSentence(replacement)} ({store.chapterName(replacement.chapterId)})</p>
+	</ConfirmDialog>
 {:else}
 	<ConfirmDialog
 		bind:this={confirmDelete}
@@ -150,6 +173,8 @@
 			<p>{store.factSentence(fact)}</p>
 			{#if store.names.some((n) => n.factId === fact.id)}
 				<p>The name it added is deleted too.</p>
+			{:else if store.keepsType(fact)}
+				<p>The type it recorded stays, as the subject’s first type.</p>
 			{:else if store.typeReveals.some((t) => t.factId === fact.id)}
 				<p>The type change it recorded is undone too.</p>
 			{/if}

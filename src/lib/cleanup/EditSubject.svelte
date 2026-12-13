@@ -1,12 +1,15 @@
 <!--
 	Edits a subject itself: its first name and type (the ones given when it was
 	added) and the private label and notes. Names and types it got later came
-	from facts, so those are changed by editing the fact.
+	from facts, so those are changed by editing the fact. A subject that isn't
+	in any fact can be deleted.
 
 	To open it: give it `bind:this={editSubject}`, then call `editSubject.open()`.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import ConfirmDialog from '#lib/entry/ConfirmDialog.svelte';
 	import type { Entity } from '#lib/entry/types.ts';
 	import ChapterSelect from './ChapterSelect.svelte';
 	import EditDialog from './EditDialog.svelte';
@@ -16,6 +19,8 @@
 
 	const uid = $props.id();
 	let dialog: EditDialog;
+	let confirmDelete = $state<ConfirmDialog>();
+	let chapterField = $state<HTMLDivElement>();
 	let nameInput = $state<HTMLInputElement>();
 	let attempted = $state(false);
 	let before = ''; // the form as it opened, to tell whether anything changed
@@ -47,6 +52,15 @@
 		).length
 	);
 
+	// A type it changes to later has to come after its first one.
+	const typeClash = $derived(
+		firstType && edit.chapterId !== firstName?.chapterId
+			? store
+					.typesOf(entity.id)
+					.find((t) => t.factId && store.position(t.chapterId) <= store.position(edit.chapterId))
+			: undefined
+	);
+
 	export async function open() {
 		attempted = false;
 		edit = {
@@ -70,8 +84,19 @@
 			nameInput?.focus();
 			return false;
 		}
+		if (typeClash) {
+			chapterField?.querySelector('select')?.focus();
+			return false;
+		}
 		store.updateSubject(entity.id, edit);
 		return true;
+	}
+
+	function remove() {
+		const id = entity.id;
+		dialog.close();
+		// Leave the page first, so it doesn't show a subject that's gone.
+		void goto('/search').finally(() => store.deleteSubject(id));
 	}
 </script>
 
@@ -105,10 +130,15 @@
 		</div>
 	{/if}
 
-	<div class="field">
+	<div class="field" bind:this={chapterField}>
 		<label class="label" for={`${uid}-chapter`}>First appears in</label>
 		<ChapterSelect {store} id={`${uid}-chapter`} bind:value={edit.chapterId} />
-		{#if tooEarly}
+		{#if typeClash}
+			<p class="error">
+				A fact changes its type in {store.chapterName(typeClash.chapterId)}. Pick an earlier
+				chapter, or move that fact first.
+			</p>
+		{:else if tooEarly}
 			<p class="warn">
 				{tooEarly === 1 ? '1 fact that involves it is' : `${tooEarly} facts that involve it are`} in earlier
 				chapters.
@@ -156,7 +186,25 @@
 		</label>
 		<textarea id={`${uid}-notes`} class="input" rows="3" bind:value={edit.notes}></textarea>
 	</div>
+
+	{#snippet danger()}
+		{#if !store.isInFacts(entity.id)}
+			<button type="button" class="button quiet delete" onclick={() => confirmDelete?.open()}>
+				Delete
+			</button>
+		{/if}
+	{/snippet}
 </EditDialog>
+
+<ConfirmDialog
+	bind:this={confirmDelete}
+	title="Delete this subject?"
+	switchLabel="Delete subject"
+	stayLabel="Keep it"
+	onswitch={remove}
+>
+	<p>{entity.name} isn’t in any facts.</p>
+</ConfirmDialog>
 
 <style>
 	p {
@@ -172,5 +220,10 @@
 	.warn {
 		font-size: var(--text-sm);
 		color: var(--warn-ink);
+	}
+
+	.delete {
+		margin-left: -16px;
+		color: var(--danger);
 	}
 </style>
