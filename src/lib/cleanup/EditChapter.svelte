@@ -1,7 +1,10 @@
 <!--
 	Adds a chapter anywhere in a book, or edits one: its label, its place in
 	the book, or (while it's empty) deleting it. Facts belong to a chapter, not
-	to a place, so they move along with it.
+	to a place or a number, so they stay with it whatever changes.
+
+	When a number changes or is taken, it offers to renumber every chapter
+	after it too, for when one was skipped while logging.
 
 	To open it: give it `bind:this={editChapter}`, then call
 	`editChapter.add(bookId)` or `editChapter.edit(chapter)`.
@@ -25,6 +28,7 @@
 	let label = $state('');
 	let afterId = $state(''); // the chapter it goes after; '' = first in the book
 	let placePicked = $state(false);
+	let renumber = $state(false);
 	let attempted = $state(false);
 	let before = ''; // the form as it opened, to tell whether anything changed
 	let focusId = ''; // the row to go to once the dialog closes
@@ -34,12 +38,14 @@
 	const labelTaken = $derived(
 		others.some((c) => c.label.trim().toLowerCase() === label.trim().toLowerCase())
 	);
+	// New numbers for the chapters after it, or null when that doesn't apply.
+	const changes = $derived(store.renumbering(bookId, id, label, afterId));
 	const error = $derived(
 		!attempted
 			? ''
 			: !label.trim()
 				? 'Enter the chapter’s label.'
-				: labelTaken
+				: labelTaken && !(renumber && changes)
 					? 'This book already has that chapter.'
 					: ''
 	);
@@ -67,6 +73,7 @@
 
 	async function show() {
 		attempted = false;
+		renumber = false;
 		before = form();
 		focusId = '';
 		dialog.open();
@@ -86,8 +93,8 @@
 			labelInput.focus();
 			return false;
 		}
-		if (id) store.updateChapter(id, label, afterId);
-		focusId = id ?? store.insertChapter(bookId, label, afterId);
+		if (id) store.updateChapter(id, label, afterId, renumber);
+		focusId = id ?? store.insertChapter(bookId, label, afterId, renumber);
 		return true;
 	}
 
@@ -123,6 +130,16 @@
 			autocomplete="off"
 		/>
 		{#if error}<p class="error">{error}</p>{/if}
+		{#if changes}
+			<label class="check">
+				<input type="checkbox" bind:checked={renumber} />
+				<span>
+					{changes.length === 1
+						? `Renumber the chapter after it: ${changes[0].from} becomes ${changes[0].to}`
+						: `Renumber the ${changes.length} chapters after it: ${changes[0].from} becomes ${changes[0].to}, and so on`}
+				</span>
+			</label>
+		{/if}
 	</div>
 
 	<div class="field">
@@ -181,6 +198,22 @@
 	.warn {
 		font-size: var(--text-sm);
 		color: var(--warn-ink);
+	}
+
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: var(--touch);
+		cursor: pointer;
+	}
+
+	.check input {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		accent-color: var(--accent);
 	}
 
 	.delete {

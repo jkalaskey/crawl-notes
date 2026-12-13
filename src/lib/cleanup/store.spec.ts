@@ -314,6 +314,44 @@ describe('books and chapters', () => {
 		expect(labels(store).slice(0, 5)).toEqual(['1', '2', '3', 'Interlude', '4']);
 	});
 
+	it('inserts a skipped chapter and renumbers the rest, leaving facts where they are', async () => {
+		const store = await open();
+		const place = store.placeForLabel('b1', '9');
+		expect(place).toBe('b1-c8');
+		expect(store.renumbering('b1', null, '9', place)?.map((c) => `${c.from}>${c.to}`)).toEqual([
+			'9>10',
+			'10>11',
+			'11>12',
+			'12>13'
+		]);
+		store.insertChapter('b1', '9', place, true);
+		expect(labels(store).slice(8)).toEqual(['8', '9', '10', '11', '12', '13']);
+		// What was logged in Chapter 9 is still in the same chapter, now Chapter 10.
+		expect(store.chapterLabel(store.fact('x8')!.chapterId)).toBe('Chapter 10');
+		expect(labels(store, 'b2').at(-1)).toBe('12');
+	});
+
+	it('shifts later numbers by as much as a renamed chapter, skipping named ones', async () => {
+		const store = await open();
+		store.insertChapter('b1', 'Interlude', 'b1-c11');
+		store.updateChapter('b1-c10', '11', 'b1-c9', true);
+		expect(labels(store).slice(9)).toEqual(['9', '11', '12', 'Interlude', '13']);
+		store.updateChapter('b1-c10', '10', 'b1-c9', true);
+		expect(labels(store).slice(9)).toEqual(['9', '10', '11', 'Interlude', '12']);
+	});
+
+	it('offers no renumbering when it would not help', async () => {
+		const store = await open();
+		// A free number, a name, an unchanged number, and the last chapter.
+		expect(store.renumbering('b1', null, '13', 'b1-c12')).toBeNull();
+		expect(store.renumbering('b1', null, 'Interlude', 'b1-c3')).toBeNull();
+		expect(store.renumbering('b1', 'b1-c5', '5', 'b1-c7')).toBeNull();
+		expect(store.renumbering('b1', 'b1-c12', '13', 'b1-c11')).toBeNull();
+		// Two chapters would end up with the same number.
+		expect(store.renumbering('b1', null, '5', 'b1-c8')).toBeNull();
+		expect(store.renumbering('b1', 'b1-c9', '3', 'b1-c8')).toBeNull();
+	});
+
 	it('says which facts a move would put out of order', async () => {
 		const store = await open();
 		const none = { early: 0, replaces: 0 };

@@ -219,15 +219,14 @@ export class CleanupStore extends EntryStore {
 	}
 
 	/**
-	 * Where a new chapter most likely goes: a numbered one before the next
-	 * higher number, anything else at the end. Returns the chapter it goes
-	 * after, or '' for first in the book.
+	 * Where a new chapter most likely goes: a numbered one before the chapter
+	 * that has its number now, or the next higher one. Anything else goes at the
+	 * end. Returns the chapter it goes after, or '' for first in the book.
 	 */
 	placeForLabel(bookId: string, label: string) {
-		const isNumber = (text: string) => /^\d+$/.test(text.trim());
 		const chapters = this.chaptersOf(bookId);
 		const next = isNumber(label)
-			? chapters.findIndex((c) => isNumber(c.label) && Number(c.label) > Number(label))
+			? chapters.findIndex((c) => isNumber(c.label) && Number(c.label) >= Number(label))
 			: -1;
 		const after = next === -1 ? chapters.length - 1 : next - 1;
 		return chapters[after]?.id ?? '';
@@ -240,26 +239,66 @@ export class CleanupStore extends EntryStore {
 		return order;
 	}
 
-	/** Adds a chapter anywhere in a book, and returns its id. */
-	insertChapter(bookId: string, label: string, afterId: string) {
+	/**
+	 * The new numbers for every numbered chapter after this one, when its own
+	 * number changes: they all go up or down by as much as it does. A new
+	 * chapter (id is null) that takes a number already in use pushes the rest
+	 * up by one. Null when there's nothing to renumber, or when two chapters
+	 * would end up with the same number.
+	 */
+	renumbering(bookId: string, id: string | null, label: string, afterId: string) {
+		if (!isNumber(label)) return null;
+		const old = this.chapters.find((c) => c.id === id);
+		const chapter = { id: id ?? '', bookId, sortOrder: 0, label: label.trim() };
+		const order = this.withChapterAfter(chapter, afterId);
+
+		let by = 0;
+		if (old && isNumber(old.label)) by = Number(label) - Number(old.label);
+		else if (order.some((c) => c !== chapter && this.sameLabel(c.label, label))) by = 1;
+		const later = order.slice(order.indexOf(chapter) + 1).filter((c) => isNumber(c.label));
+		if (!by || !later.length) return null;
+
+		const changes = later.map((c) => ({ id: c.id, from: c.label, to: Number(c.label) + by }));
+		const newLabels = new Map(changes.map((c) => [c.id, String(c.to)]));
+		const all = order.map((c) => (newLabels.get(c.id) ?? c.label).trim().toLowerCase());
+		if (changes.some((c) => c.to < 0) || new Set(all).size < all.length) return null;
+		return changes.map((c) => ({ ...c, to: String(c.to) }));
+	}
+
+	private sameLabel = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+	/**
+	 * Adds a chapter anywhere in a book, and returns its id. `renumber` also
+	 * gives the chapters after it their new numbers (see renumbering).
+	 */
+	insertChapter(bookId: string, label: string, afterId: string, renumber = false) {
+		const changes = renumber ? this.renumbering(bookId, null, label, afterId) : null;
 		const chapter: Chapter = { id: newId(), bookId, sortOrder: 0, label: label.trim() };
 		const order = this.withChapterAfter(chapter, afterId);
 		this.chapters.push(chapter);
-		this.renumber(order);
+		this.reorder(order);
+		this.relabel(changes);
 		return chapter.id;
 	}
 
 	/** Renames a chapter and puts it after another one. Its facts stay in it. */
-	updateChapter(id: string, label: string, afterId: string) {
+	updateChapter(id: string, label: string, afterId: string, renumber = false) {
 		const chapter = this.chapters.find((c) => c.id === id);
 		if (!chapter) return;
+		const changes = renumber ? this.renumbering(chapter.bookId, id, label, afterId) : null;
 		chapter.label = label.trim();
-		this.renumber(this.withChapterAfter(chapter, afterId));
+		this.reorder(this.withChapterAfter(chapter, afterId));
+		this.relabel(changes);
 	}
 
-	private renumber(order: Chapter[]) {
+	private reorder(order: Chapter[]) {
 		const places = new Map(order.map((c, i) => [c.id, i]));
 		for (const c of this.chapters) c.sortOrder = places.get(c.id) ?? c.sortOrder;
+	}
+
+	private relabel(changes: { id: string; to: string }[] | null) {
+		const labels = new Map(changes?.map((c) => [c.id, c.to]));
+		for (const c of this.chapters) c.label = labels.get(c.id) ?? c.label;
 	}
 
 	/**
@@ -309,6 +348,8 @@ export class CleanupStore extends EntryStore {
 		this.run('remove_chapter', { p_id: id });
 	}
 }
+
+const isNumber = (label: string) => /^\d+$/.test(label.trim());
 
 const KEY = Symbol('cleanup-store');
 export const setCleanupStore = (store: CleanupStore) => setContext(KEY, store);
