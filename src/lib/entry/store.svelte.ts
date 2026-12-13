@@ -96,6 +96,9 @@ const factFields = (args: SaveArgs<'save_fact' | 'update_fact'>) => ({
 	parentFactId: args.p_parent_fact_id ?? null
 });
 
+// Whether a chapter's label is a number ("12") rather than a name ("Prologue").
+export const isNumber = (label: string) => /^\d+$/.test(label.trim());
+
 const emptySubjectDraft = () => ({
 	name: '',
 	typeId: '',
@@ -327,6 +330,38 @@ export class EntryStore {
 				break;
 			}
 
+			case 'insert_chapter': {
+				const { p_id: id, p_book_id: bookId, p_label: label, p_after_id: afterId = '' } = job.args;
+				if (has(this.chapters, id)) break;
+				if (job.args.p_renumber) this.relabel(this.renumbering(bookId, null, label, afterId));
+				const chapter = { id, bookId, sortOrder: 0, label };
+				const order = this.withChapterAfter(chapter, afterId);
+				this.chapters.push(chapter);
+				this.reorder(order);
+				break;
+			}
+
+			case 'update_chapter': {
+				const { p_id: id, p_label: label, p_after_id: afterId = '' } = job.args;
+				const chapter = this.chapters.find((c) => c.id === id);
+				if (!chapter) break;
+				if (job.args.p_renumber) {
+					this.relabel(this.renumbering(chapter.bookId, id, label, afterId));
+				}
+				chapter.label = label;
+				this.reorder(this.withChapterAfter(chapter, afterId));
+				// Subjects named or typed in it may have a different newest name or type.
+				const moved = [...this.names, ...this.typeReveals].filter((r) => r.chapterId === id);
+				for (const entityId of new Set(moved.map((r) => r.entityId))) this.refreshSubject(entityId);
+				break;
+			}
+
+			case 'set_book_released': {
+				const book = this.books.find((b) => b.id === job.args.p_id);
+				if (book) book.isReleased = job.args.p_is_released;
+				break;
+			}
+
 			case 'remove_chapter':
 				this.chapters = this.chapters.filter((c) => c.id !== job.args.p_id);
 				break;
@@ -519,6 +554,18 @@ export class EntryStore {
 
 	// --- Parts of apply(): the same steps the database functions take ---
 
+	// Gives chapters their places from the order they're listed in.
+	private reorder(order: Chapter[]) {
+		const places = new Map(order.map((c, i) => [c.id, i]));
+		for (const c of this.chapters) c.sortOrder = places.get(c.id) ?? c.sortOrder;
+	}
+
+	// Gives chapters their new numbers.
+	private relabel(changes: { id: string; to: string }[] | null) {
+		const labels = new Map(changes?.map((c) => [c.id, c.to]));
+		for (const c of this.chapters) c.label = labels.get(c.id) ?? c.label;
+	}
+
 	// The place after a chapter's last fact.
 	private nextSequence(chapterId: string) {
 		const inChapter = this.facts.filter((f) => f.chapterId === chapterId);
@@ -673,6 +720,14 @@ export class EntryStore {
 				return `Kind: ${job.args.p_name}`;
 			case 'set_kind_for_type':
 				return `Kind list for ${this.typeName(job.args.p_entity_type_id)}`;
+			case 'insert_chapter':
+				return `Chapter: ${job.args.p_label}`;
+			case 'update_chapter':
+				return `Edited chapter: ${job.args.p_label}`;
+			case 'set_book_released': {
+				const label = this.books.find((b) => b.id === job.args.p_id)?.label ?? 'a book';
+				return `${job.args.p_is_released ? 'Releasing' : 'Unreleasing'} ${label}`;
+			}
 			case 'remove_chapter':
 				return 'Removing a chapter';
 			case 'set_current_chapter':
@@ -726,7 +781,7 @@ export class EntryStore {
 	// "Chapter 5" for a numbered chapter, the label itself otherwise ("Prologue").
 	chapterLabel(id: string) {
 		const { label } = this.chapters.find((c) => c.id === id)!;
-		return /^\d+$/.test(label) ? `Chapter ${label}` : label;
+		return isNumber(label) ? `Chapter ${label}` : label;
 	}
 
 	// "Book 1 · Chapter 5"
@@ -748,10 +803,45 @@ export class EntryStore {
 	nextChapterLabel(bookId: string) {
 		const numbers = this.chaptersOf(bookId)
 			.map((c) => c.label.trim())
-			.filter((label) => /^\d+$/.test(label))
+			.filter(isNumber)
 			.map(Number);
 		return String(Math.max(0, ...numbers) + 1);
 	}
+
+	// A book's chapters with one of them (or a new one) put after another.
+	protected withChapterAfter(chapter: Chapter, afterId: string) {
+		const order = this.chaptersOf(chapter.bookId).filter((c) => c.id !== chapter.id);
+		order.splice(order.findIndex((c) => c.id === afterId) + 1, 0, chapter);
+		return order;
+	}
+
+	/**
+	 * The new numbers for every numbered chapter after this one, when its own
+	 * number changes: they all go up or down by as much as it does. A new
+	 * chapter (id is null) that takes a number already in use pushes the rest
+	 * up by one. Null when there's nothing to renumber, or when two chapters
+	 * would end up with the same number.
+	 */
+	renumbering(bookId: string, id: string | null, label: string, afterId: string) {
+		if (!isNumber(label)) return null;
+		const old = this.chapters.find((c) => c.id === id);
+		const chapter = { id: id ?? '', bookId, sortOrder: 0, label: label.trim() };
+		const order = this.withChapterAfter(chapter, afterId);
+
+		let by = 0;
+		if (old && isNumber(old.label)) by = Number(label) - Number(old.label);
+		else if (order.some((c) => c !== chapter && this.sameLabel(c.label, label))) by = 1;
+		const later = order.slice(order.indexOf(chapter) + 1).filter((c) => isNumber(c.label));
+		if (!by || !later.length) return null;
+
+		const changes = later.map((c) => ({ id: c.id, from: c.label, to: Number(c.label) + by }));
+		const newLabels = new Map(changes.map((c) => [c.id, String(c.to)]));
+		const all = order.map((c) => (newLabels.get(c.id) ?? c.label).trim().toLowerCase());
+		if (changes.some((c) => c.to < 0) || new Set(all).size < all.length) return null;
+		return changes.map((c) => ({ ...c, to: String(c.to) }));
+	}
+
+	private sameLabel = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 	// Whether a book already has a chapter with this label. Case and extra
 	// spaces don't count, matching the database's rule.
@@ -793,7 +883,7 @@ export class EntryStore {
 	}
 
 	// Adds a chapter at the end of a book, for logging while reading.
-	// Inserting one earlier in a book comes with the cleanup tools (Phase 4).
+	// The Books screen can also put one earlier in a book (insertChapter).
 	addChapter(bookId: string, label: string) {
 		const id = newId();
 		this.run('add_chapter', { p_id: id, p_book_id: bookId, p_label: label.trim() });

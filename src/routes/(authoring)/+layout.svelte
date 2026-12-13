@@ -1,5 +1,5 @@
 <!--
-	Shared frame for the authoring screens (Log facts, New subject, Search, and
+	Shared frame for the authoring screens (Log facts, New subject, Search, Books, and
 	each subject's page): the header, the fonts and styles, and one store they
 	all read from. It loads everything from Supabase, then shows the screen.
 -->

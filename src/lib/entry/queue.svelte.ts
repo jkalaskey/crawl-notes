@@ -1,11 +1,11 @@
 // The save queue: how nothing gets lost when a save fails (hard rule 8).
 //
 // Everything the forms save becomes a "job": the name of a database function
-// and its inputs (see supabase/migrations/, …_save_functions.sql
-// and …_edit_functions.sql). A job is
-// written to this device first, then sent. It's only removed from the device
-// once the database says it has it. So closing the tab, losing signal, or a
-// server error never loses anything: whatever is left is sent next time.
+// and its inputs (see supabase/migrations/, …_save_functions.sql,
+// …_edit_functions.sql, and …_chapter_functions.sql). A job is written to
+// this device first, then sent. It's only removed from the device once the
+// database says it has it. So closing the tab, losing signal, or a server
+// error never loses anything: whatever is left is sent next time.
 //
 // Jobs go one at a time, oldest first, because later ones can depend on
 // earlier ones (a fact about a subject that was just added).
@@ -21,7 +21,10 @@ type Functions = Database['public']['Functions'];
 // The database functions the screens can call.
 export type SaveName =
 	| 'add_chapter'
+	| 'insert_chapter'
+	| 'update_chapter'
 	| 'remove_chapter'
+	| 'set_book_released'
 	| 'set_current_chapter'
 	| 'add_entity_type'
 	| 'add_entity_subtype'

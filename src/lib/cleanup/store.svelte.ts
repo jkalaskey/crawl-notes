@@ -4,13 +4,19 @@
 // Changes work like any other save: run() puts them in the queue and shows
 // them right away. What each one does on screen is in the entry store's
 // apply(), next to the rest. The database's side is in
-// supabase/migrations/…_edit_functions.sql.
+// supabase/migrations/…_edit_functions.sql and …_chapter_functions.sql.
 
 import { getContext, setContext } from 'svelte';
 import { swapId } from '#lib/entry/queue.svelte.ts';
-import { emptyFactDraft, EntryStore, factArgs, type FactDraft } from '#lib/entry/store.svelte.ts';
+import {
+	emptyFactDraft,
+	EntryStore,
+	factArgs,
+	isNumber,
+	type FactDraft
+} from '#lib/entry/store.svelte.ts';
 import { newId } from '#lib/entry/id.ts';
-import type { Chapter, Fact, FactEdit } from '#lib/entry/types.ts';
+import type { Fact, FactEdit } from '#lib/entry/types.ts';
 
 // What the Edit subject dialog can change.
 export type SubjectEdit = {
@@ -207,15 +213,10 @@ export class CleanupStore extends EntryStore {
 	}
 
 	// --- Books and chapters ---
-	//
-	// PROTOTYPE: setReleased, insertChapter, and updateChapter only change
-	// what's on screen. Once the Books screen is approved, each becomes a save
-	// through the queue, like the changes above.
 
 	/** Shows or hides everything in a book for readers. */
 	setReleased(bookId: string, isReleased: boolean) {
-		const book = this.books.find((b) => b.id === bookId);
-		if (book) book.isReleased = isReleased;
+		this.run('set_book_released', { p_id: bookId, p_is_released: isReleased });
 	}
 
 	/**
@@ -232,73 +233,32 @@ export class CleanupStore extends EntryStore {
 		return chapters[after]?.id ?? '';
 	}
 
-	// A book's chapters with one of them (or a new one) put after another.
-	private withChapterAfter(chapter: Chapter, afterId: string) {
-		const order = this.chaptersOf(chapter.bookId).filter((c) => c.id !== chapter.id);
-		order.splice(order.findIndex((c) => c.id === afterId) + 1, 0, chapter);
-		return order;
-	}
-
-	/**
-	 * The new numbers for every numbered chapter after this one, when its own
-	 * number changes: they all go up or down by as much as it does. A new
-	 * chapter (id is null) that takes a number already in use pushes the rest
-	 * up by one. Null when there's nothing to renumber, or when two chapters
-	 * would end up with the same number.
-	 */
-	renumbering(bookId: string, id: string | null, label: string, afterId: string) {
-		if (!isNumber(label)) return null;
-		const old = this.chapters.find((c) => c.id === id);
-		const chapter = { id: id ?? '', bookId, sortOrder: 0, label: label.trim() };
-		const order = this.withChapterAfter(chapter, afterId);
-
-		let by = 0;
-		if (old && isNumber(old.label)) by = Number(label) - Number(old.label);
-		else if (order.some((c) => c !== chapter && this.sameLabel(c.label, label))) by = 1;
-		const later = order.slice(order.indexOf(chapter) + 1).filter((c) => isNumber(c.label));
-		if (!by || !later.length) return null;
-
-		const changes = later.map((c) => ({ id: c.id, from: c.label, to: Number(c.label) + by }));
-		const newLabels = new Map(changes.map((c) => [c.id, String(c.to)]));
-		const all = order.map((c) => (newLabels.get(c.id) ?? c.label).trim().toLowerCase());
-		if (changes.some((c) => c.to < 0) || new Set(all).size < all.length) return null;
-		return changes.map((c) => ({ ...c, to: String(c.to) }));
-	}
-
-	private sameLabel = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 	/**
 	 * Adds a chapter anywhere in a book, and returns its id. `renumber` also
 	 * gives the chapters after it their new numbers (see renumbering).
 	 */
 	insertChapter(bookId: string, label: string, afterId: string, renumber = false) {
-		const changes = renumber ? this.renumbering(bookId, null, label, afterId) : null;
-		const chapter: Chapter = { id: newId(), bookId, sortOrder: 0, label: label.trim() };
-		const order = this.withChapterAfter(chapter, afterId);
-		this.chapters.push(chapter);
-		this.reorder(order);
-		this.relabel(changes);
-		return chapter.id;
+		const id = newId();
+		this.run('insert_chapter', {
+			p_id: id,
+			p_book_id: bookId,
+			p_label: label.trim(),
+			p_after_id: afterId || undefined, // left out: first in the book
+			p_renumber: renumber && this.renumbering(bookId, null, label, afterId) !== null
+		});
+		return id;
 	}
 
 	/** Renames a chapter and puts it after another one. Its facts stay in it. */
 	updateChapter(id: string, label: string, afterId: string, renumber = false) {
 		const chapter = this.chapters.find((c) => c.id === id);
 		if (!chapter) return;
-		const changes = renumber ? this.renumbering(chapter.bookId, id, label, afterId) : null;
-		chapter.label = label.trim();
-		this.reorder(this.withChapterAfter(chapter, afterId));
-		this.relabel(changes);
-	}
-
-	private reorder(order: Chapter[]) {
-		const places = new Map(order.map((c, i) => [c.id, i]));
-		for (const c of this.chapters) c.sortOrder = places.get(c.id) ?? c.sortOrder;
-	}
-
-	private relabel(changes: { id: string; to: string }[] | null) {
-		const labels = new Map(changes?.map((c) => [c.id, c.to]));
-		for (const c of this.chapters) c.label = labels.get(c.id) ?? c.label;
+		this.run('update_chapter', {
+			p_id: id,
+			p_label: label.trim(),
+			p_after_id: afterId || undefined,
+			p_renumber: renumber && this.renumbering(chapter.bookId, id, label, afterId) !== null
+		});
 	}
 
 	/**
@@ -348,8 +308,6 @@ export class CleanupStore extends EntryStore {
 		this.run('remove_chapter', { p_id: id });
 	}
 }
-
-const isNumber = (label: string) => /^\d+$/.test(label.trim());
 
 const KEY = Symbol('cleanup-store');
 export const setCleanupStore = (store: CleanupStore) => setContext(KEY, store);

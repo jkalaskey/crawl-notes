@@ -352,6 +352,38 @@ describe('books and chapters', () => {
 		expect(store.renumbering('b1', 'b1-c9', '3', 'b1-c8')).toBeNull();
 	});
 
+	it('keeps changes made without a signal, through a reload, and sends them in order', async () => {
+		const storage = fakeStorage();
+		const before = await open({ answer: offline, storage });
+		const id = before.insertChapter('b1', '9', 'b1-c8', true);
+		before.updateChapter(id, 'Interlude', 'b1-c3');
+		before.setReleased('b2', true);
+
+		const after = await open({ storage });
+		expect(labels(after).slice(3, 6)).toEqual(['3', 'Interlude', '4']);
+		expect(labels(after).at(-1)).toBe('13');
+		expect(after.books.find((b) => b.id === 'b2')!.isReleased).toBe(true);
+		await after.queue.flush();
+		const changes = after.sent.filter((job) => job.fn !== 'set_current_chapter');
+		expect(changes.map((job) => job.fn)).toEqual([
+			'insert_chapter',
+			'update_chapter',
+			'set_book_released'
+		]);
+		expect(changes[0].args).toMatchObject({ p_after_id: 'b1-c8', p_renumber: true });
+	});
+
+	it('updates what a subject is now when the chapter that changed it moves', async () => {
+		const store = await open();
+		const type = () => store.entity('e2')!.typeChapterId;
+		expect(type()).toBe('b1-c9');
+		// Put before the chapter the subject first appears in, so that one is newest.
+		const first = store.firstType('e2')!.chapterId;
+		const place = store.chaptersOf('b1').findIndex((c) => c.id === first);
+		store.updateChapter('b1-c9', '9', store.chaptersOf('b1')[place - 1]?.id ?? '');
+		expect(type()).toBe(first);
+	});
+
 	it('says which facts a move would put out of order', async () => {
 		const store = await open();
 		const none = { early: 0, replaces: 0 };

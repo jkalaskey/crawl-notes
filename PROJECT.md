@@ -216,7 +216,7 @@ Claude builds this form in code with Justin's guidance, starting from the refere
 Each part is built front end only first, and connected to Supabase once Justin approves it:
 
 1. **Search, subject pages, and editing.** Search finds subjects (by name, type, private label, or notes) and facts. A subject's page shows its details and every fact that involves it, in story order. Facts can be edited from there, from Search, and from "This chapter" on the entry form. The Edit fact dialog can also move a fact to another chapter, mark it as replacing an older one (supersede), or delete it. A subject that isn't in any fact can be deleted.
-2. **Books and chapters:** release a book, and insert, rename, and reorder chapters.
+2. **Books and chapters:** the Books screen releases a book (or takes it back), and inserts, renames, moves, and deletes chapters. A chapter is moved by picking the one it goes after. Adding or renaming one can renumber every chapter after it, for when one was skipped while logging. A chapter can be deleted only while nothing is logged in it. Books themselves are added, renamed, and reordered in the Supabase dashboard.
 3. **Merging** subjects, and renaming and merging taxonomy terms.
 4. **Needs attention** (`fact_issues`), and viewing and restoring history.
 
