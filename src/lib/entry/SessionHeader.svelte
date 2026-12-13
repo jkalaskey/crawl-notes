@@ -4,7 +4,7 @@
 	(ChapterBar.svelte).
 -->
 <script lang="ts">
-	import { page } from '$app/state';
+	import { inPrototype, screenPath } from '#lib/cleanup/prototype.ts';
 	import { getEntryStore } from './store.svelte';
 
 	const store = getEntryStore();
@@ -13,8 +13,13 @@
 		{ href: '/entry', label: 'Log facts' },
 		{ href: '/subjects/new', label: 'New subject' },
 		{ href: '/search', label: 'Search' },
-		{ href: '/books', label: 'Books' }
+		// PROTOTYPE: "Manage" holds Books and Terms (ManageNav.svelte).
+		inPrototype()
+			? { href: '/books', label: 'Manage', also: ['/terms'] }
+			: { href: '/books', label: 'Books' }
 	];
+	const isCurrent = (screen: { href: string; also?: string[] }) =>
+		[screen.href, ...(screen.also ?? [])].includes(screenPath());
 
 	// The header's height, shared as a CSS variable so a field reached with
 	// Tab scrolls clear of it (see scroll-padding in entry.css).
@@ -37,7 +42,7 @@
 				<a
 					href={screen.href}
 					data-sveltekit-preload-code="eager"
-					aria-current={page.url.pathname === screen.href ? 'page' : undefined}
+					aria-current={isCurrent(screen) ? 'page' : undefined}
 				>
 					{screen.label}
 				</a>
@@ -174,6 +179,11 @@
 			order: 1;
 			width: 100%;
 			justify-content: space-between;
+		}
+
+		nav a {
+			padding: 0 8px;
+			white-space: nowrap;
 		}
 	}
 </style>

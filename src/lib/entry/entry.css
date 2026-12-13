@@ -150,6 +150,11 @@ textarea.input {
 	font-weight: 500;
 }
 
+.button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
 .button.quiet {
 	border-color: transparent;
 	background: transparent;

@@ -18,6 +18,8 @@
 		value: string | null; // the picked entity's id
 		allowedTypeIds?: string[]; // empty = any type
 		excludeId?: string | null; // the About entity can't be the subject
+		canCreate?: boolean; // false: only offers what's already there
+		firstIds?: string[]; // listed first before typing, ahead of the recent ones
 		invalid?: boolean;
 		describedby?: string;
 	};
@@ -29,6 +31,8 @@
 		value = $bindable(),
 		allowedTypeIds = [],
 		excludeId = null,
+		canCreate = true,
+		firstIds = [],
 		invalid = false,
 		describedby
 	}: Props = $props();
@@ -75,7 +79,11 @@
 		}
 
 		const q = normalizeName(query);
-		if (!q) return candidates.slice(0, SHORT_LIST).map(asOption);
+		if (!q) {
+			const first = firstIds.flatMap((id) => candidates.find((e) => e.id === id) ?? []);
+			const rest = candidates.filter((e) => !first.includes(e));
+			return [...first, ...rest].slice(0, SHORT_LIST).map(asOption);
+		}
 
 		const matches = candidates.filter((e) => normalizeName(e.name).includes(q));
 		const near = nearMatches(query, candidates).filter((e) => !matches.includes(e));
@@ -88,7 +96,7 @@
 				label: `Did you mean ${e.name}?`,
 				tone: 'suggest' as const
 			})),
-			...(exact
+			...(exact || !canCreate
 				? []
 				: [{ id: 'create', label: `+ Create “${query.trim()}”`, tone: 'create' as const }])
 		];

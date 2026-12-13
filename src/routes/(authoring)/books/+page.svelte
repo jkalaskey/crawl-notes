@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
 	import EditChapter from '#lib/cleanup/EditChapter.svelte';
+	import ManageNav from '#lib/cleanup/ManageNav.svelte';
+	import { inPrototype } from '#lib/cleanup/prototype.ts';
 	import { getCleanupStore } from '#lib/cleanup/store.svelte.ts';
 	import ConfirmDialog from '#lib/entry/ConfirmDialog.svelte';
 	import type { Book } from '#lib/entry/types.ts';
@@ -58,6 +60,7 @@
 
 <main class="layout">
 	<h1 class="visually-hidden">Books</h1>
+	{#if inPrototype()}<ManageNav />{/if}
 
 	<div class="card book">
 		<div class="field pick">

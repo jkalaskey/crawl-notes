@@ -617,7 +617,7 @@ export class EntryStore {
 	}
 
 	// Works out what the lists show for a subject from its names and types.
-	private refreshSubject(id: string) {
+	protected refreshSubject(id: string) {
 		const entity = this.entity(id);
 		if (!entity) return;
 		const names = this.namesOf(id);

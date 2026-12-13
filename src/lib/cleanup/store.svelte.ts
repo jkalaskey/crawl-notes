@@ -16,7 +16,11 @@ import {
 	type FactDraft
 } from '#lib/entry/store.svelte.ts';
 import { newId } from '#lib/entry/id.ts';
+import { normalizeName } from '#lib/entry/similar.ts';
 import type { Fact, FactEdit } from '#lib/entry/types.ts';
+
+import { sameName, sameType, type MergeChoices } from './mergeSubjects';
+import type { TermList } from './terms';
 
 // What the Edit subject dialog can change.
 export type SubjectEdit = {
@@ -306,6 +310,162 @@ export class CleanupStore extends EntryStore {
 			this.setChapter((ordered[i - 1] ?? ordered[i + 1]).id);
 		}
 		this.run('remove_chapter', { p_id: id });
+	}
+
+	// --- Merging subjects and terms ---
+	//
+	// PROTOTYPE: everything from here on only changes what's on screen. Once the
+	// screens are approved, each becomes a save through the queue, like the
+	// changes above.
+
+	/** Merges one subject into another. See mergeSubjects.ts for what's kept. */
+	mergeSubjects(fromId: string, intoId: string, choices: MergeChoices) {
+		const from = this.entity(fromId);
+		const into = this.entity(intoId);
+		if (!from || !into) return;
+
+		// What it was given when it was added: kept, or only repeats what's there.
+		for (const name of this.namesOf(fromId).filter((n) => !n.factId)) {
+			const same = sameName(this, name, intoId);
+			if (same && this.inStoryOrder(name, same) < 0) same.chapterId = name.chapterId;
+			const nameTypeId = same ? '' : choices.names[name.id];
+			if (nameTypeId) name.nameTypeId = nameTypeId;
+			else this.names = this.names.filter((n) => n.id !== name.id);
+		}
+		for (const type of this.typesOf(fromId).filter((t) => !t.factId)) {
+			const same = sameType(this, type, intoId);
+			if (same && this.inStoryOrder(type, same) < 0) same.chapterId = type.chapterId;
+			if (same || !choices.types[type.chapterId]) {
+				this.typeReveals = this.typeReveals.filter((t) => t !== type);
+			}
+		}
+
+		// Everything left moves. A subject has one type per chapter, so a type
+		// that moves takes the place of the one there.
+		for (const type of this.typesOf(fromId)) {
+			this.typeReveals = this.typeReveals.filter(
+				(t) => !(t.entityId === intoId && t.chapterId === type.chapterId)
+			);
+			type.entityId = intoId;
+		}
+		for (const name of this.namesOf(fromId)) {
+			Object.assign(name, { entityId: intoId, isDisplay: false });
+		}
+		for (const fact of this.facts) {
+			if (fact.entityId === fromId) fact.entityId = intoId;
+			if (fact.relatedEntityId === fromId) fact.relatedEntityId = intoId;
+		}
+
+		// Its private label and notes are added to the other's notes.
+		const label = into.internalName ? from.internalName : undefined;
+		into.internalName ??= from.internalName;
+		into.notes = [into.notes, label, from.notes].filter(Boolean).join('\n\n') || undefined;
+
+		this.entities = this.entities.filter((e) => e.id !== fromId);
+		this.swapInDrafts(fromId, intoId);
+		this.refreshSubject(intoId);
+	}
+
+	renameTerm(list: TermList, id: string, name: string, inverseName?: string) {
+		const term = this.termList(list).find((t) => t.id === id);
+		if (!term) return;
+		term.name = name.trim();
+		if (inverseName?.trim() && 'inverseName' in term) term.inverseName = inverseName.trim();
+	}
+
+	/** Moves everything that uses one term to another, then removes it. */
+	mergeTerm(list: TermList, fromId: string, intoId: string) {
+		const swap = (ids: string[]) => [...new Set(ids.map((id) => (id === fromId ? intoId : id)))];
+
+		if (list === 'types') {
+			for (const subtype of this.subtypesOf(fromId)) {
+				const same = this.subtypesOf(intoId).find(
+					(s) => normalizeName(s.name) === normalizeName(subtype.name)
+				);
+				if (same) this.mergeTerm('subtypes', subtype.id, same.id);
+				else subtype.typeId = intoId;
+			}
+			for (const t of this.typeReveals) if (t.typeId === fromId) t.typeId = intoId;
+			for (const kind of this.kinds) {
+				kind.subjectTypeIds = swap(kind.subjectTypeIds);
+				kind.aboutTypeIds = swap(kind.aboutTypeIds);
+			}
+		}
+		if (list === 'subtypes') {
+			for (const t of this.typeReveals) if (t.subtypeId === fromId) t.subtypeId = intoId;
+		}
+		if (list === 'kinds') {
+			const into = this.kind(intoId)!;
+			for (const fact of this.facts.filter((f) => f.kindId === fromId)) {
+				fact.kindId = intoId;
+				// Offer the Kind for every type its facts are about. (An empty list
+				// already means every type.)
+				const widen = (ids: string[], entityId: string | null) => {
+					const typeId = this.entity(entityId)?.typeId;
+					if (ids.length && typeId && !ids.includes(typeId)) ids.push(typeId);
+				};
+				widen(into.subjectTypeIds, fact.entityId);
+				widen(into.aboutTypeIds, fact.relatedEntityId);
+			}
+		}
+		if (list === 'nameTypes') {
+			for (const n of this.names) if (n.nameTypeId === fromId) n.nameTypeId = intoId;
+		}
+		if (list === 'relationships') {
+			for (const f of this.facts) {
+				if (f.relationshipTypeId === fromId) f.relationshipTypeId = intoId;
+			}
+		}
+		if (list === 'tags') {
+			for (const f of this.facts) if (f.tagIds.includes(fromId)) f.tagIds = swap(f.tagIds);
+			const into = this.tags.find((t) => t.id === intoId);
+			if (into) into.uses = this.facts.filter((f) => f.tagIds.includes(intoId)).length;
+		}
+
+		this.removeTerm(list, fromId);
+		this.swapInDrafts(fromId, intoId);
+		for (const entity of this.entities) this.refreshSubject(entity.id);
+	}
+
+	/** Deletes a term nothing uses. */
+	deleteTerm(list: TermList, id: string) {
+		if (list === 'types') {
+			this.entitySubtypes = this.entitySubtypes.filter((s) => s.typeId !== id);
+			for (const kind of this.kinds) {
+				kind.subjectTypeIds = kind.subjectTypeIds.filter((t) => t !== id);
+				kind.aboutTypeIds = kind.aboutTypeIds.filter((t) => t !== id);
+			}
+		}
+		this.removeTerm(list, id);
+		this.tidyDraft();
+	}
+
+	private termList(list: TermList): { id: string; name: string }[] {
+		return {
+			types: this.entityTypes,
+			subtypes: this.entitySubtypes,
+			kinds: this.kinds,
+			nameTypes: this.nameTypes,
+			relationships: this.relationshipTypes,
+			tags: this.tags
+		}[list];
+	}
+
+	private removeTerm(list: TermList, id: string) {
+		const terms = this.termList(list);
+		terms.splice(
+			terms.findIndex((t) => t.id === id),
+			1
+		);
+	}
+
+	// A half-filled form that uses something merged away uses the other one now.
+	private swapInDrafts(oldId: string, newId: string) {
+		Object.assign(this.factDraft, swapId(this.factDraft, oldId, newId));
+		Object.assign(this.subjectDraft, swapId(this.subjectDraft, oldId, newId));
+		// A fact can't point at its own subject.
+		if (this.factDraft.aboutId === this.factDraft.subjectId) this.factDraft.aboutId = null;
+		this.tidyDraft();
 	}
 }
 

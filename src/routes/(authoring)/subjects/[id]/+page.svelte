@@ -8,6 +8,8 @@
 	import EditFact from '#lib/cleanup/EditFact.svelte';
 	import EditSubject from '#lib/cleanup/EditSubject.svelte';
 	import FactCard from '#lib/cleanup/FactCard.svelte';
+	import MergeSubjects from '#lib/cleanup/MergeSubjects.svelte';
+	import { inPrototype } from '#lib/cleanup/prototype.ts';
 	import { getCleanupStore } from '#lib/cleanup/store.svelte.ts';
 	import type { Fact } from '#lib/entry/types.ts';
 
@@ -15,6 +17,7 @@
 
 	let editFact: EditFact;
 	let editSubject = $state<EditSubject>();
+	let mergeSubjects = $state<MergeSubjects>();
 
 	const entity = $derived(store.entity(page.params.id ?? null));
 	const names = $derived(entity ? store.namesOf(entity.id) : []);
@@ -70,7 +73,14 @@
 					<span class="chip">{store.typeLabel(entity)}</span>
 				</div>
 				{#if !store.neverSaved(entity.id)}
-					<button type="button" class="button" onclick={() => editSubject?.open()}>Edit</button>
+					<div class="buttons">
+						{#if inPrototype()}
+							<button type="button" class="button" onclick={() => mergeSubjects?.open()}>
+								Merge
+							</button>
+						{/if}
+						<button type="button" class="button" onclick={() => editSubject?.open()}>Edit</button>
+					</div>
 				{/if}
 			</div>
 
@@ -147,6 +157,7 @@
 		</div>
 
 		<EditSubject bind:this={editSubject} {store} {entity} />
+		<MergeSubjects bind:this={mergeSubjects} {store} {entity} onedit={(f) => editFact.open(f)} />
 	{/if}
 </main>
 
@@ -186,6 +197,11 @@
 		gap: 4px 12px;
 		min-height: var(--touch);
 		min-width: 0;
+	}
+
+	.buttons {
+		display: flex;
+		gap: 8px;
 	}
 
 	h1 {

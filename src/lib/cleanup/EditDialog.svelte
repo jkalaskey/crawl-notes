@@ -1,6 +1,6 @@
 <!--
-	The frame both edit dialogs share: a title, the fields, and Cancel and Save
-	at the bottom. Fills the screen on phones. Closing it with unsaved changes
+	The frame the edit and merge dialogs share: a title, the fields, and Cancel
+	and Save at the bottom. Fills the screen on phones. Closing it with unsaved changes
 	asks first. Ctrl+Enter (Cmd+Enter on a Mac) saves.
 
 	To open it: give it `bind:this={dialog}`, then call `dialog.open()`.
@@ -14,11 +14,22 @@
 		changed: () => boolean; // whether anything has been edited
 		onsave: () => boolean; // false keeps the dialog open, to fix a problem
 		onclose?: () => void;
+		saveLabel?: string;
+		canSave?: boolean; // false disables the Save button
 		danger?: Snippet; // a Delete button, on the left
 		children: Snippet;
 	};
 
-	let { title, changed, onsave, onclose, danger, children }: Props = $props();
+	let {
+		title,
+		changed,
+		onsave,
+		onclose,
+		saveLabel = 'Save',
+		canSave = true,
+		danger,
+		children
+	}: Props = $props();
 
 	const id = $props.id(); // unique, so two dialogs can share a page
 	let dialog: HTMLDialogElement;
@@ -40,7 +51,7 @@
 
 	function save(event?: SubmitEvent) {
 		event?.preventDefault();
-		if (onsave()) dialog.close();
+		if (canSave && onsave()) dialog.close();
 	}
 </script>
 
@@ -74,7 +85,7 @@
 		<div class="actions">
 			{#if danger}<div class="danger">{@render danger()}</div>{/if}
 			<button type="button" class="button" onclick={tryClose}>Cancel</button>
-			<button type="submit" class="button primary">Save</button>
+			<button type="submit" class="button primary" disabled={!canSave}>{saveLabel}</button>
 		</div>
 	</form>
 </dialog>
