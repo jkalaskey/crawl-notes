@@ -6,6 +6,9 @@
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
+
+	// Ticking "Show password" switches the field to plain text so it can be checked.
+	let showPassword = $state(false);
 </script>
 
 <svelte:head>
@@ -37,10 +40,19 @@
 			<input
 				id="password"
 				name="password"
-				type="password"
+				type={showPassword ? 'text' : 'password'}
 				autocomplete="current-password"
+				autocapitalize="none"
+				spellcheck="false"
 				required
 			/>
+		</p>
+
+		<p>
+			<label>
+				<input type="checkbox" bind:checked={showPassword} />
+				Show password
+			</label>
 		</p>
 
 		<button type="submit">Sign in</button>
